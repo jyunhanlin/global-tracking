@@ -4,9 +4,9 @@
 import { createElement, act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { describe, it, expect, vi, beforeAll, afterEach } from 'vitest'
-import { init } from '../index'
-import { resetFiberKeyCache } from '../extract/fiber'
-import type { Tracker } from '../types'
+import { init } from './index'
+import { resetFiberKeyCache } from './fiber'
+import type { Tracker } from './index'
 
 const hasOwnFiber = (el: Element): boolean =>
   Object.keys(el).some((k) => k.startsWith('__reactFiber$'))
@@ -16,6 +16,14 @@ function Card() {
     'data-testid': 'card',
     onClick: () => {},
     dangerouslySetInnerHTML: { __html: '<p><span id="inner">Read more</span></p>' },
+  })
+}
+
+// No onClick: the injected <a> is interactive by tag, but has no fiber of its own.
+function RichText() {
+  return createElement('div', {
+    'data-testid': 'host',
+    dangerouslySetInnerHTML: { __html: '<a id="injected" href="#x">link</a>' },
   })
 }
 
@@ -65,8 +73,29 @@ describe('tracker with real react-dom', () => {
     const event = onClick.mock.calls[0][0]
     expect(event.nativeEvent.target).toBe(inner)
     expect(event.targetElement).toBe(card)
-    expect(event.fiber?.componentName).toBe('Card')
-    expect(event.fiber?.props['data-testid']).toBe('card')
+    expect(event.componentName).toBe('Card')
+    expect(event.targetProps?.['data-testid']).toBe('card')
+  })
+
+  it('reports null targetProps for a non-React <a> inside a React host element', () => {
+    render(RichText)
+    const host = container.querySelector('[data-testid="host"]')!
+    const link = container.querySelector('#injected')!
+
+    // Premise: the host div has a fiber, the injected <a> does not.
+    expect(hasOwnFiber(host)).toBe(true)
+    expect(hasOwnFiber(link)).toBe(false)
+
+    const onClick = vi.fn()
+    tracker.on('click', onClick)
+    link.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+
+    expect(onClick).toHaveBeenCalledOnce()
+    const event = onClick.mock.calls[0][0]
+    expect(event.targetElement).toBe(link)
+    expect(event.componentName).toBe('RichText')
+    // Own props only: before 0.4 this returned the host div's props.
+    expect(event.targetProps).toBeNull()
   })
 
   it('tracks a regular React onClick element with its own props', () => {
@@ -80,7 +109,7 @@ describe('tracker with real react-dom', () => {
     expect(onClick).toHaveBeenCalledOnce()
     const event = onClick.mock.calls[0][0]
     expect(event.targetElement).toBe(button)
-    expect(event.fiber?.componentName).toBe('PlainButton')
-    expect(event.fiber?.props).toMatchObject({ 'data-testid': 'plain', children: 'Go' })
+    expect(event.componentName).toBe('PlainButton')
+    expect(event.targetProps).toMatchObject({ 'data-testid': 'plain', children: 'Go' })
   })
 })

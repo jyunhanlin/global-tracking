@@ -5,8 +5,17 @@ import path from "node:path";
 export default defineConfig({
   plugins: [react()],
   resolve: {
-    alias: {
-      "react-global-tracking": path.resolve(__dirname, "../dist/index.js"),
-    },
+    // Exact-match regexes: a plain "global-tracking" key would also catch
+    // "global-tracking/react" as a prefix.
+    alias: [
+      {
+        find: /^global-tracking\/react$/,
+        replacement: path.resolve(__dirname, "../dist/react/index.js"),
+      },
+      {
+        find: /^global-tracking$/,
+        replacement: path.resolve(__dirname, "../dist/index.js"),
+      },
+    ],
   },
 });

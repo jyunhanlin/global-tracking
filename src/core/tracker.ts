@@ -1,7 +1,8 @@
-import type { Tracker, TrackerConfig, TrackCallback, ListenerOptions } from '../types'
+import type { Tracker, TrackerConfig, TrackCallback, ListenerOptions } from './types'
+import { type Adapter, noAdapter } from './adapter'
 import { createPipeline } from './pipeline'
 
-export function createTracker(config?: TrackerConfig): Tracker {
+export function createTracker(config?: TrackerConfig, adapter: Adapter = noAdapter): Tracker {
   const enabled = config?.enabled ?? true
   const ignoreSelectors = config?.ignoreSelectors ?? []
   const debug = config?.debug ?? false
@@ -15,7 +16,7 @@ export function createTracker(config?: TrackerConfig): Tracker {
   }
 
   // config also carries the global SchedulingOptions (debounce/throttle/idle)
-  const pipeline = createPipeline({ ...config, ignoreSelectors })
+  const pipeline = createPipeline({ ...config, ignoreSelectors, adapter })
   const attachedTypes = new Set<string>()
   let destroyed = false
 
@@ -23,7 +24,7 @@ export function createTracker(config?: TrackerConfig): Tracker {
   const handler = (event: Event): void => {
     const trackEvent = pipeline.handleEvent(event)
     if (debug && trackEvent !== null) {
-      console.debug('[react-global-tracking]', trackEvent)
+      console.debug('[global-tracking]', trackEvent)
     }
   }
 

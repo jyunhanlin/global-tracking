@@ -1,12 +1,24 @@
-# react-global-tracking
+# global-tracking
 
-Global user interaction tracking for React apps (16–19). Captures clicks, form events, and ambient events via DOM event delegation with automatic React fiber introspection.
+Global user interaction tracking for any web page. It captures clicks, form events and ambient events through DOM event delegation. An optional React adapter (React 16–19) adds the component name and the props of the element the user acted on.
+
+## Entries
+
+The package has two entries. Both export the same `init` function and the same types.
+
+| Import | What you get |
+|--------|--------------|
+| `global-tracking` | The core only. Works on any page, with any framework or none. An element is interactive by tag or ARIA role. `componentName` and `targetProps` are always `null`. |
+| `global-tracking/react` | The core plus the React adapter. It reads React fibers to find the component name and the props of the target element, and it also treats an element with a React handler (for example `onClick`) as interactive. |
+
+`react` and `react-dom` are optional peer dependencies. A core-only install does not need them.
 
 ## Features
 
-- **Zero-config** — works with any React 16–19 app, no provider or HOC needed
-- **Fiber introspection** — reports the nearest React component name and the tracked element's React props (original types, not stringified)
-- **Smart filtering** — only tracks interactive elements (buttons, links, ARIA roles, elements with React handlers)
+- **Zero-config** — no provider or HOC needed
+- **Framework-independent core** — use it on any page; add the React adapter when you want component data
+- **React introspection** (`global-tracking/react`) — reports the nearest React component name and the target element's own React props (original types, not stringified)
+- **Smart filtering** — only tracks interactive elements (buttons, links, ARIA roles, and with the React adapter, elements with React handlers)
 - **Three event categories** — Pointer, Form, and Ambient (see [Event categories](#event-categories))
 - **Listener options** — debounce, throttle, idle (requestIdleCallback), once, CSS selector filtering
 - **Global scheduling** — set default debounce, throttle, or idle at tracker level; per-listener overrides
@@ -15,26 +27,42 @@ Global user interaction tracking for React apps (16–19). Captures clicks, form
 ## Install
 
 ```bash
-npm install react-global-tracking
+npm install global-tracking
 ```
 
 ## Quick Start
 
+React app:
+
 ```ts
-import { init } from 'react-global-tracking'
+import { init } from 'global-tracking/react'
 
 const tracker = init()
 
 // Track all clicks on interactive elements
 const unsubscribe = tracker.on('click', (event) => {
-  console.log(event.targetElement.tagName)   // 'BUTTON'
-  console.log(event.fiber?.componentName)    // 'SubmitButton' — nearest component that rendered the <button>
-  console.log(event.fiber?.props)            // { type: 'submit', onClick: [Function], ... } — the <button>'s own props
+  console.log(event.targetElement.tagName) // 'BUTTON'
+  console.log(event.componentName)         // 'SubmitButton' — nearest component that rendered the <button>
+  console.log(event.targetProps)           // { type: 'submit', onClick: [Function], ... } — the <button>'s own props
 })
 
 // Clean up
 unsubscribe()     // remove this listener
 tracker.destroy() // remove all listeners and DOM bindings
+```
+
+Any other page:
+
+```ts
+import { init } from 'global-tracking'
+
+const tracker = init()
+
+tracker.on('click', (event) => {
+  console.log(event.targetElement.tagName) // 'BUTTON'
+  console.log(event.componentName)         // null — the core has no adapter
+  console.log(event.targetProps)           // null
+})
 ```
 
 ## API
@@ -122,7 +150,7 @@ document.addEventListener('visibilitychange', () => {
     const last = tracker.getLastEvent()
     if (last) {
       navigator.sendBeacon('/analytics', JSON.stringify({
-        component: last.fiber?.componentName,
+        component: last.componentName,
         element: last.targetElement.tagName,
       }))
     }
@@ -140,18 +168,21 @@ Each callback receives a `TrackEvent`:
 
 ```ts
 interface TrackEvent {
-  nativeEvent: Event     // original DOM event
-  targetElement: Element // resolved trackable element (may differ from nativeEvent.target)
-  fiber: FiberInfo | null
-}
-
-interface FiberInfo {
-  componentName: string | null              // nearest React component above targetElement
-  props: Readonly<Record<string, unknown>>  // React props of targetElement itself (original types)
+  nativeEvent: Event                                  // original DOM event
+  targetElement: Element                              // resolved target element (may differ from nativeEvent.target)
+  componentName: string | null                        // nearest component that rendered targetElement
+  targetProps: Readonly<Record<string, unknown>> | null // props passed to targetElement itself (original types)
 }
 ```
 
-`fiber.props` holds the props React passed to the tracked DOM element, not the props of the component named in `componentName`. To attach rich data, put it on the element: `<div onClick={...} data-tracking-payload={{ feature: 'card', index: 0 }}>` gives you the object as-is in `fiber.props`, which avoids the `[object Object]` problem of HTML `data-*` attributes.
+With the core entry (`global-tracking`), `componentName` and `targetProps` are always `null`.
+
+With `global-tracking/react`:
+
+- `componentName` is the name of the nearest function or class component above `targetElement`. When `targetElement` has no React fiber of its own (for example markup from `dangerouslySetInnerHTML`), the lookup starts from its nearest ancestor that has one, at most 10 levels up.
+- `targetProps` holds the props React passed to `targetElement` itself, not the props of the component named in `componentName`. When `targetElement` has no React fiber of its own, `targetProps` is `null`. It never holds an ancestor's props.
+
+To attach rich data, put it on the element: `<div onClick={...} data-tracking-payload={{ feature: 'card', index: 0 }}>` gives you the object as-is in `targetProps`, which avoids the `[object Object]` problem of HTML `data-*` attributes.
 
 The library intentionally keeps `TrackEvent` minimal — use `nativeEvent` and `targetElement` to extract any DOM information you need.
 
@@ -165,13 +196,19 @@ Each event type belongs to a category. The category decides how `targetElement` 
 | Form | `input`, `change`, `focus`, `blur`, `submit` | The event target | Yes |
 | Ambient | `scroll`, `keydown`, `keyup`, `copy`, `paste`, `resize`, `popstate`, `hashchange`, and any other event type | The event target | No |
 
-An element is **interactive** when it is a `button`, `a`, `input`, `select`, `textarea`, `summary`, or `details` element, has an interactive ARIA `role` (for example `button`, `link`, `menuitem`, `tab`, `checkbox`), or has a matching React handler on its own props (for `click`: `onClick`, `onMouseDown`, `onMouseUp`, `onPointerDown`, `onPointerUp`).
+An element is **interactive** when:
+
+1. it is a `button`, `a`, `input`, `select`, `textarea`, `summary`, or `details` element, or
+2. it has an interactive ARIA `role` (for example `button`, `link`, `menuitem`, `tab`, `checkbox`), or
+3. with `global-tracking/react` only: it has a matching React handler on its own props (for `click`: `onClick`, `onMouseDown`, `onMouseUp`, `onPointerDown`, `onPointerUp`).
+
+With the core entry, a `<div onClick={...}>` without a tag or role match is not tracked. Give it `role="button"` or use `global-tracking/react`.
 
 An element is **disabled** when it has the `disabled` attribute or `aria-disabled="true"`. `ignoreSelectors` applies to every category and also matches ancestors.
 
 ## TypeScript
 
-All public types are exported:
+All public types are exported from both entries:
 
 ```ts
 import type {
@@ -180,10 +217,19 @@ import type {
   ListenerOptions,
   SchedulingOptions, // { debounce?, throttle?, idle? } — shared by TrackerConfig and ListenerOptions
   TrackEvent,
-  FiberInfo,
   TrackCallback,
-} from 'react-global-tracking'
+} from 'global-tracking' // or 'global-tracking/react'
 ```
+
+## Migrating from react-global-tracking 0.3
+
+1. Replace the package: `npm uninstall react-global-tracking && npm install global-tracking`.
+2. Change the import to `global-tracking/react`. The `global-tracking` root entry has no React adapter.
+3. Replace `event.fiber?.componentName` with `event.componentName`.
+4. Replace `event.fiber?.props` with `event.targetProps`. It is `null` when there is no data, never `{}` from a missing fiber.
+5. Remove imports of the `FiberInfo` type. It no longer exists.
+6. Check code that reads props of markup without its own fiber (for example an `<a>` inside `dangerouslySetInnerHTML`). 0.3 returned the props of the nearest React ancestor. Now `targetProps` is `null` for such an element.
+7. The debug log prefix is now `[global-tracking]`.
 
 ## Development
 

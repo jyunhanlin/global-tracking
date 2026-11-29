@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { init } from "react-global-tracking";
-import type { TrackEvent } from "react-global-tracking";
+import { init } from "global-tracking/react";
+import type { TrackEvent } from "global-tracking/react";
 
 // ─── Types ───────────────────────────────────────────────
 
@@ -34,8 +34,8 @@ function toLogEntry(
     eventType,
     category: getCategory(eventType),
     targetTag: trackEvent.targetElement.tagName.toLowerCase(),
-    componentName: trackEvent.fiber?.componentName ?? null,
-    props: trackEvent.fiber?.props ? sanitizeProps(trackEvent.fiber.props) : {},
+    componentName: trackEvent.componentName,
+    props: trackEvent.targetProps ? sanitizeProps(trackEvent.targetProps) : {},
   };
 }
 
@@ -326,7 +326,7 @@ export default function App() {
   return (
     <div style={rootStyle}>
       <header style={headerStyle}>
-        <h1 style={h1Style}>react-global-tracking</h1>
+        <h1 style={h1Style}>global-tracking</h1>
         <span style={subtitleStyle}>playground</span>
       </header>
 

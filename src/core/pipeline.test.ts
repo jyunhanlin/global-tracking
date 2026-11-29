@@ -1,21 +1,23 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { createPipeline, type PipelineConfig } from './pipeline'
-import { resetFiberKeyCache } from '../extract/fiber'
+import { type Adapter, noAdapter } from './adapter'
 
 function makeConfig(overrides: Partial<PipelineConfig> = {}): PipelineConfig {
   return {
     ignoreSelectors: [],
+    adapter: noAdapter,
     ...overrides,
   }
 }
 
 describe('createPipeline', () => {
-  beforeEach(() => {
-    resetFiberKeyCache()
-  })
-
-  it('processes a click on interactive element with fiber', () => {
-    const config = makeConfig()
+  it('fills componentName and targetProps from the adapter', () => {
+    const adapter: Adapter = {
+      hasEventHandler: () => false,
+      getComponentName: vi.fn(() => 'SubmitButton'),
+      getProps: vi.fn(() => ({ children: 'Submit' })),
+    }
+    const config = makeConfig({ adapter })
     const pipeline = createPipeline(config)
     const callback = vi.fn()
 
@@ -24,18 +26,6 @@ describe('createPipeline', () => {
     const button = document.createElement('button')
     button.textContent = 'Submit'
     document.body.appendChild(button)
-
-    const fakeComponent = function SubmitButton() {}
-    const fiberNode = {
-      type: 'button',
-      memoizedProps: { onClick: () => {}, children: 'Submit' },
-      return: {
-        type: fakeComponent,
-        memoizedProps: {},
-        return: null,
-      },
-    }
-    ;(button as any)['__reactFiber$test'] = fiberNode
 
     const event = new MouseEvent('click', { bubbles: true })
     Object.defineProperty(event, 'target', { value: button })
@@ -46,9 +36,26 @@ describe('createPipeline', () => {
     expect(returned).toBe(trackEvent)
     expect(trackEvent.nativeEvent.type).toBe('click')
     expect(trackEvent.targetElement).toBe(button)
-    expect(trackEvent.fiber?.componentName).toBe('SubmitButton')
-    expect(trackEvent.fiber?.props).toEqual({ onClick: expect.any(Function), children: 'Submit' })
+    expect(trackEvent.componentName).toBe('SubmitButton')
+    expect(trackEvent.targetProps).toEqual({ children: 'Submit' })
+    expect(adapter.getComponentName).toHaveBeenCalledWith(button)
+    expect(adapter.getProps).toHaveBeenCalledWith(button)
 
+    button.remove()
+  })
+
+  it('reports null componentName and targetProps without an adapter', () => {
+    const pipeline = createPipeline(makeConfig())
+    const button = document.createElement('button')
+    document.body.appendChild(button)
+
+    const event = new MouseEvent('click', { bubbles: true })
+    Object.defineProperty(event, 'target', { value: button })
+    const trackEvent = pipeline.handleEvent(event)
+
+    expect(trackEvent?.targetElement).toBe(button)
+    expect(trackEvent?.componentName).toBeNull()
+    expect(trackEvent?.targetProps).toBeNull()
     button.remove()
   })
 

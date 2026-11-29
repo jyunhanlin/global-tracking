@@ -30,12 +30,10 @@ export interface ListenerOptions extends SchedulingOptions {
 export interface TrackEvent {
   readonly nativeEvent: Event
   readonly targetElement: Element
-  readonly fiber: FiberInfo | null
-}
-
-export interface FiberInfo {
+  /** Nearest framework component that rendered targetElement. Always null in the core entry. */
   readonly componentName: string | null
-  readonly props: Readonly<Record<string, unknown>>
+  /** Props the framework passed to targetElement itself. Always null in the core entry. */
+  readonly targetProps: Readonly<Record<string, unknown>> | null
 }
 
 export type TrackCallback = (event: TrackEvent) => void

@@ -47,7 +47,7 @@ jobs:
 
       - name: Publish to GitHub Packages
         run: |
-          npm pkg set "name=@jyunhanlin/react-global-tracking"
+          npm pkg set "name=@jyunhanlin/global-tracking"
           if [[ "$GITHUB_REF_NAME" == *-* ]]; then
             pnpm publish --no-git-checks --tag next
           else

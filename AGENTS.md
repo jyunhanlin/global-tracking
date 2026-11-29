@@ -2,7 +2,7 @@
 
 ### Issue tracker
 
-Issues live in GitHub Issues for `jyunhanlin/react-global-tracking`, through the `gh` CLI. See `docs/agents/issue-tracker.md`.
+Issues live in GitHub Issues for `jyunhanlin/global-tracking`, through the `gh` CLI. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 

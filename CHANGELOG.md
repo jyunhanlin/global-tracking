@@ -1,4 +1,4 @@
-# react-global-tracking
+# global-tracking
 
 ## 0.3.0
 

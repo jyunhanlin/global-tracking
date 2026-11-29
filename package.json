@@ -1,7 +1,7 @@
 {
-  "name": "react-global-tracking",
+  "name": "global-tracking",
   "version": "0.3.0",
-  "description": "Global user interaction tracking for React.js",
+  "description": "Global user interaction tracking for any web page, with an optional React adapter for component names and props",
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
@@ -15,6 +15,16 @@
       "require": {
         "types": "./dist/index.d.cts",
         "default": "./dist/index.cjs"
+      }
+    },
+    "./react": {
+      "import": {
+        "types": "./dist/react/index.d.ts",
+        "default": "./dist/react/index.js"
+      },
+      "require": {
+        "types": "./dist/react/index.d.cts",
+        "default": "./dist/react/index.cjs"
       }
     }
   },
@@ -37,22 +47,31 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/jyunhanlin/react-global-tracking.git"
+    "url": "https://github.com/jyunhanlin/global-tracking.git"
   },
   "license": "MIT",
   "engines": {
     "node": ">=20"
   },
   "keywords": [
-    "react",
     "tracking",
     "analytics",
     "interaction",
+    "event-delegation",
+    "react",
     "fiber"
   ],
   "peerDependencies": {
     "react": ">=16.8.0",
     "react-dom": ">=16.8.0"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    },
+    "react-dom": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@changesets/cli": "^3.0.3",

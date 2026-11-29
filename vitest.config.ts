@@ -9,7 +9,8 @@ export default defineConfig({
       provider: 'v8',
       reporter: ['text', 'json', 'html'],
       include: ['src/**/*.ts'],
-      exclude: ['src/**/*.test.ts', 'src/index.ts'],
+      // Entry files only wire createTracker to an adapter.
+      exclude: ['src/**/*.test.ts', 'src/index.ts', 'src/react/index.ts'],
       thresholds: {
         branches: 80,
         functions: 80,

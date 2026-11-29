@@ -1,16 +1,8 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { createTracker } from './tracker'
-import { resetFiberKeyCache } from '../extract/fiber'
+import type { Adapter } from './adapter'
 
 describe('createTracker', () => {
-  beforeEach(() => {
-    resetFiberKeyCache()
-  })
-
-  afterEach(() => {
-    // Clean up any lingering listeners
-  })
-
   it('creates a tracker with default config', () => {
     const tracker = createTracker()
     expect(tracker).toBeDefined()
@@ -56,7 +48,7 @@ describe('createTracker', () => {
     removeSpy.mockRestore()
   })
 
-  it('tracks click on interactive element with fiber', () => {
+  it('tracks click on interactive element without an adapter', () => {
     const tracker = createTracker()
     const cb = vi.fn()
 
@@ -65,18 +57,41 @@ describe('createTracker', () => {
     const button = document.createElement('button')
     button.textContent = 'Click'
     document.body.appendChild(button)
-    ;(button as any)['__reactFiber$test'] = {
-      type: 'button',
-      memoizedProps: { onClick: () => {} },
-      return: { type: function App() {}, memoizedProps: {}, return: null },
-    }
 
     button.click()
 
     expect(cb).toHaveBeenCalledOnce()
-    expect(tracker.getLastEvent()?.nativeEvent.type).toBe('click')
+    const event = tracker.getLastEvent()
+    expect(event?.nativeEvent.type).toBe('click')
+    expect(event?.componentName).toBeNull()
+    expect(event?.targetProps).toBeNull()
 
     button.remove()
+    tracker.destroy()
+  })
+
+  it('passes the adapter to the pipeline', () => {
+    const adapter: Adapter = {
+      hasEventHandler: () => true,
+      getComponentName: () => 'Card',
+      getProps: () => ({ id: 'card' }),
+    }
+    const tracker = createTracker(undefined, adapter)
+    const cb = vi.fn()
+    tracker.on('click', cb)
+
+    const div = document.createElement('div')
+    document.body.appendChild(div)
+    div.click()
+
+    expect(cb).toHaveBeenCalledOnce()
+    expect(cb.mock.calls[0][0]).toMatchObject({
+      targetElement: div,
+      componentName: 'Card',
+      targetProps: { id: 'card' },
+    })
+
+    div.remove()
     tracker.destroy()
   })
 
@@ -260,15 +275,10 @@ describe('createTracker', () => {
 
     const button = document.createElement('button')
     document.body.appendChild(button)
-    ;(button as any)['__reactFiber$test'] = {
-      type: 'button',
-      memoizedProps: { onClick: () => {} },
-      return: null,
-    }
 
     button.click()
 
-    expect(consoleSpy).toHaveBeenCalled()
+    expect(consoleSpy).toHaveBeenCalledWith('[global-tracking]', expect.anything())
 
     button.remove()
     tracker.destroy()

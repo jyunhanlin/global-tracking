@@ -1,5 +1,3 @@
-import type { FiberInfo } from '../types'
-
 // === Resolver: DOM element → raw fiber node ===
 
 const FIBER_PREFIXES = ['__reactFiber$', '__reactInternalInstance$'] as const
@@ -53,32 +51,23 @@ export function resetFiberKeyCache(): void {
   cachedKey = null
 }
 
-// === Extractor: raw fiber node → FiberInfo ===
+// === Extractor: raw fiber node → component name / props ===
 
 const MAX_STACK_DEPTH = 50
 
-interface FiberNode {
+export interface FiberNode {
   type: unknown
   memoizedProps: Record<string, unknown> | null
   return: FiberNode | null
 }
 
-export function extractFiberInfo(rawFiber: object | null): FiberInfo | null {
-  if (rawFiber === null) return null
-
-  const fiber = rawFiber as FiberNode
-  return {
-    componentName: findNearestComponentName(fiber),
-    props: fiber.memoizedProps ?? {},
-  }
-}
-
-function findNearestComponentName(fiber: FiberNode): string | null {
-  let current: FiberNode | null = fiber.return
+/** Name of the nearest function or class component above `fiber`. */
+export function findComponentName(fiber: object): string | null {
+  let current: FiberNode | null = (fiber as FiberNode).return
   let depth = 0
 
   while (current !== null && depth < MAX_STACK_DEPTH) {
-    const name = getComponentName(current)
+    const name = getTypeName(current)
     if (name !== null) return name
     current = current.return
     depth++
@@ -87,9 +76,12 @@ function findNearestComponentName(fiber: FiberNode): string | null {
   return null
 }
 
-function getComponentName(fiber: FiberNode): string | null {
+export function getFiberProps(fiber: object): Readonly<Record<string, unknown>> {
+  return (fiber as FiberNode).memoizedProps ?? {}
+}
+
+function getTypeName(fiber: FiberNode): string | null {
   const type = fiber.type
-  if (typeof type === 'string') return null
   if (typeof type === 'function') {
     return (type as any).displayName ?? type.name ?? null
   }

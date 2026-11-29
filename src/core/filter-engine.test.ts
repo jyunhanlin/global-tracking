@@ -1,6 +1,15 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { findTrackableElement, isIgnored, isDisabled } from './filter-engine'
-import { resetFiberKeyCache } from '../extract/fiber'
+import { type Adapter, noAdapter } from './adapter'
+
+/** Reports a handler only on the given elements. */
+function handlerAdapter(...withHandler: Element[]): Adapter {
+  return {
+    hasEventHandler: vi.fn((el: Element) => withHandler.includes(el)),
+    getComponentName: () => null,
+    getProps: () => null,
+  }
+}
 
 describe('isIgnored', () => {
   it('returns true when element matches ignoreSelector', () => {
@@ -60,19 +69,17 @@ describe('isDisabled', () => {
 })
 
 describe('findTrackableElement', () => {
-  beforeEach(() => {
-    resetFiberKeyCache()
-  })
-
   function find(params: {
     target: Element
     ignoreSelectors?: readonly string[]
     eventType: string
+    adapter?: Adapter
   }) {
     return findTrackableElement({
       target: params.target,
       ignoreSelectors: params.ignoreSelectors ?? [],
       eventType: params.eventType,
+      adapter: params.adapter ?? noAdapter,
     })
   }
 
@@ -82,7 +89,7 @@ describe('findTrackableElement', () => {
       document.body.appendChild(el)
 
       const result = find({ target: el, eventType: 'click' })
-      expect(result?.element).toBe(el)
+      expect(result).toBe(el)
       el.remove()
     })
 
@@ -92,7 +99,7 @@ describe('findTrackableElement', () => {
       document.body.appendChild(el)
 
       const result = find({ target: el, eventType: 'click' })
-      expect(result?.element).toBe(el)
+      expect(result).toBe(el)
       el.remove()
     })
 
@@ -101,7 +108,7 @@ describe('findTrackableElement', () => {
       document.body.appendChild(el)
 
       const result = find({ target: el, eventType: 'click' })
-      expect(result?.element).toBe(el)
+      expect(result).toBe(el)
       el.remove()
     })
 
@@ -110,7 +117,7 @@ describe('findTrackableElement', () => {
       document.body.appendChild(el)
 
       const result = find({ target: el, eventType: 'click' })
-      expect(result?.element).toBe(el)
+      expect(result).toBe(el)
       el.remove()
     })
 
@@ -122,47 +129,40 @@ describe('findTrackableElement', () => {
         document.body.appendChild(el)
 
         const result = find({ target: el, eventType: 'click' })
-        expect(result?.element).toBe(el)
+        expect(result).toBe(el)
         el.remove()
       },
     )
 
-    it('returns element with React handler via fiber and extracts FiberInfo', () => {
+    it('returns element the adapter reports as handling the event', () => {
       const el = document.createElement('div')
       document.body.appendChild(el)
-      ;(el as any)['__reactFiber$test'] = {
-        type: 'div',
-        memoizedProps: { onClick: () => {} },
-        return: {
-          type: function MyButton() {},
-          memoizedProps: { variant: 'primary' },
-          return: null,
-        },
-      }
+      const adapter = handlerAdapter(el)
 
-      const result = find({ target: el, eventType: 'click' })
-      expect(result?.element).toBe(el)
-      expect(result?.fiber?.componentName).toBe('MyButton')
-      expect(result?.fiber?.props).toEqual({ onClick: expect.any(Function) })
+      const result = find({ target: el, eventType: 'click', adapter })
+      expect(result).toBe(el)
+      expect(adapter.hasEventHandler).toHaveBeenCalledWith(el, 'click')
       el.remove()
     })
 
-    it('reports the handler owner when the target has no fiber of its own', () => {
+    it('returns the handler owner when the target itself has no handler', () => {
       // e.g. markup injected via dangerouslySetInnerHTML inside a div with onClick
       const owner = document.createElement('div')
       const injected = document.createElement('span')
       owner.appendChild(injected)
       document.body.appendChild(owner)
-      ;(owner as any)['__reactFiber$test'] = {
-        type: 'div',
-        memoizedProps: { onClick: () => {} },
-        return: { type: function Card() {}, memoizedProps: {}, return: null },
-      }
 
-      const result = find({ target: injected, eventType: 'click' })
-      expect(result?.element).toBe(owner)
-      expect(result?.fiber?.componentName).toBe('Card')
+      const result = find({ target: injected, eventType: 'click', adapter: handlerAdapter(owner) })
+      expect(result).toBe(owner)
       owner.remove()
+    })
+
+    it('does not track a plain div without an adapter', () => {
+      const el = document.createElement('div')
+      document.body.appendChild(el)
+
+      expect(find({ target: el, eventType: 'click' })).toBeNull()
+      el.remove()
     })
 
     it('walks up to find interactive ancestor', () => {
@@ -172,7 +172,7 @@ describe('findTrackableElement', () => {
       document.body.appendChild(button)
 
       const result = find({ target: span, eventType: 'click' })
-      expect(result?.element).toBe(button)
+      expect(result).toBe(button)
       button.remove()
     })
 
@@ -185,7 +185,7 @@ describe('findTrackableElement', () => {
       document.body.appendChild(button)
 
       const result = find({ target: path, eventType: 'click' })
-      expect(result?.element).toBe(button)
+      expect(result).toBe(button)
       button.remove()
     })
 
@@ -252,7 +252,7 @@ describe('findTrackableElement', () => {
       document.body.appendChild(el)
 
       const result = find({ target: el, eventType: 'input' })
-      expect(result?.element).toBe(el)
+      expect(result).toBe(el)
       el.remove()
     })
 
@@ -295,7 +295,7 @@ describe('findTrackableElement', () => {
       document.body.appendChild(el)
 
       const result = find({ target: el, eventType: 'scroll' })
-      expect(result?.element).toBe(el)
+      expect(result).toBe(el)
       el.remove()
     })
 
@@ -327,7 +327,7 @@ describe('findTrackableElement', () => {
       document.body.appendChild(el)
 
       const result = find({ target: el, eventType: 'scroll' })
-      expect(result?.element).toBe(el)
+      expect(result).toBe(el)
       el.remove()
     })
   })

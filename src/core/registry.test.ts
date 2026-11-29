@@ -1,13 +1,14 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { createRegistry } from './registry'
-import type { TrackEvent } from '../types'
+import type { TrackEvent } from './types'
 
 function fakeEvent(eventType: string = 'click', targetElement?: Element): TrackEvent {
   const el = targetElement ?? document.createElement('button')
   return {
     nativeEvent: new Event(eventType),
     targetElement: el,
-    fiber: null,
+    componentName: null,
+    targetProps: null,
   }
 }
 

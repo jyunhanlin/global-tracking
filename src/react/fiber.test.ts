@@ -1,5 +1,11 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { getOwnFiber, resolveNearestFiber, resetFiberKeyCache, extractFiberInfo } from './fiber'
+import {
+  getOwnFiber,
+  resolveNearestFiber,
+  resetFiberKeyCache,
+  findComponentName,
+  getFiberProps,
+} from './fiber'
 
 // === resolveNearestFiber ===
 
@@ -108,7 +114,7 @@ describe('getOwnFiber', () => {
   })
 })
 
-// === extractFiberInfo ===
+// === findComponentName / getFiberProps ===
 
 // Helper to create a fake fiber node structure
 function createFiber(overrides: Record<string, unknown> = {}) {
@@ -120,89 +126,48 @@ function createFiber(overrides: Record<string, unknown> = {}) {
   }
 }
 
-describe('extractFiberInfo', () => {
-  it('returns null for null fiber', () => {
-    expect(extractFiberInfo(null)).toBeNull()
-  })
-
+describe('findComponentName', () => {
   it('extracts component name from function component', () => {
-    const fiber = createFiber({
-      return: createFiber({
-        type: function MyButton() {},
-      }),
-    })
-
-    const info = extractFiberInfo(fiber)
-    expect(info?.componentName).toBe('MyButton')
+    const fiber = createFiber({ return: createFiber({ type: function MyButton() {} }) })
+    expect(findComponentName(fiber)).toBe('MyButton')
   })
 
   it('extracts component name from class component', () => {
     class MyComponent {}
-    const fiber = createFiber({
-      return: createFiber({
-        type: MyComponent,
-      }),
-    })
-
-    const info = extractFiberInfo(fiber)
-    expect(info?.componentName).toBe('MyComponent')
+    const fiber = createFiber({ return: createFiber({ type: MyComponent }) })
+    expect(findComponentName(fiber)).toBe('MyComponent')
   })
 
   it('extracts displayName when available', () => {
     const Component = () => {}
     Component.displayName = 'CustomName'
-
-    const fiber = createFiber({
-      return: createFiber({ type: Component }),
-    })
-
-    const info = extractFiberInfo(fiber)
-    expect(info?.componentName).toBe('CustomName')
+    const fiber = createFiber({ return: createFiber({ type: Component }) })
+    expect(findComponentName(fiber)).toBe('CustomName')
   })
 
-  it('extracts props from the element fiber itself', () => {
-    const fiber = createFiber({
-      memoizedProps: { 'data-track': 'btn', onClick: () => {} },
-      return: createFiber({
-        type: function MyButton() {},
-        memoizedProps: { variant: 'primary' },
-      }),
-    })
-
-    const info = extractFiberInfo(fiber)
-    expect(info?.componentName).toBe('MyButton')
-    expect(info?.props).toEqual({ 'data-track': 'btn', onClick: expect.any(Function) })
+  it('skips host fibers to find the component name from an ancestor', () => {
+    const appFiber = createFiber({ type: function App() {}, return: null })
+    const divFiber = createFiber({ type: 'div', return: appFiber })
+    const hostFiber = createFiber({ type: 'button', return: divFiber })
+    expect(findComponentName(hostFiber)).toBe('App')
   })
 
-  it('returns info with null componentName when no component found in fiber tree', () => {
-    const fiber = createFiber({
-      memoizedProps: { id: 'test' },
-      return: createFiber({ type: 'div', return: null }),
-    })
+  it('returns null when no component is found in the fiber tree', () => {
+    const fiber = createFiber({ return: createFiber({ type: 'div', return: null }) })
+    expect(findComponentName(fiber)).toBeNull()
+  })
+})
 
-    const info = extractFiberInfo(fiber)
-    expect(info?.componentName).toBeNull()
-    expect(info?.props).toEqual({ id: 'test' })
+describe('getFiberProps', () => {
+  it('returns the memoizedProps of the fiber itself', () => {
+    const fiber = createFiber({
+      memoizedProps: { 'data-track': 'btn' },
+      return: createFiber({ type: function MyButton() {}, memoizedProps: { variant: 'primary' } }),
+    })
+    expect(getFiberProps(fiber)).toEqual({ 'data-track': 'btn' })
   })
 
-  it('returns element props while finding component name from ancestor', () => {
-    const appFiber = createFiber({
-      type: function App() {},
-      memoizedProps: { title: 'My App' },
-      return: null,
-    })
-    const divFiber = createFiber({
-      type: 'div',
-      return: appFiber,
-    })
-    const hostFiber = createFiber({
-      type: 'button',
-      memoizedProps: { 'data-track': 'submit' },
-      return: divFiber,
-    })
-
-    const info = extractFiberInfo(hostFiber)
-    expect(info?.componentName).toBe('App')
-    expect(info?.props).toEqual({ 'data-track': 'submit' })
+  it('returns an empty object when memoizedProps is null', () => {
+    expect(getFiberProps(createFiber({ memoizedProps: null }))).toEqual({})
   })
 })

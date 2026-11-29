@@ -1,8 +1,8 @@
-import type { TrackEvent, TrackCallback, ListenerOptions, SchedulingOptions } from '../types'
-import { debounce } from '../utils/debounce'
-import { throttle } from '../utils/throttle'
-import { idle } from '../utils/idle'
-import { safeMatches } from '../utils/safe-selector'
+import type { TrackEvent, TrackCallback, ListenerOptions, SchedulingOptions } from './types'
+import { debounce } from './utils/debounce'
+import { throttle } from './utils/throttle'
+import { idle } from './utils/idle'
+import { safeMatches } from './utils/safe-selector'
 
 interface RegistryEntry {
   readonly eventType: string

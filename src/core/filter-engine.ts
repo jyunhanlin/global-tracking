@@ -38,7 +38,7 @@ const INTERACTIVE_ROLES = new Set([
 
 const MAX_ANCESTOR_DEPTH = 10
 
-interface FindTrackableParams {
+interface FindTargetParams {
   readonly target: Element
   readonly ignoreSelectors: readonly string[]
   readonly eventType: string
@@ -46,7 +46,7 @@ interface FindTrackableParams {
 }
 
 /** Returns the target element of a track event, or null if the event is not tracked. */
-export function findTrackableElement(params: FindTrackableParams): Element | null {
+export function findTargetElement(params: FindTargetParams): Element | null {
   const { target, ignoreSelectors, eventType, adapter } = params
   if (isIgnored(target, ignoreSelectors)) return null
 

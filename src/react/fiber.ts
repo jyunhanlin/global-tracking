@@ -55,7 +55,7 @@ export function resetFiberKeyCache(): void {
 
 const MAX_STACK_DEPTH = 50
 
-export interface FiberNode {
+interface FiberNode {
   type: unknown
   memoizedProps: Record<string, unknown> | null
   return: FiberNode | null

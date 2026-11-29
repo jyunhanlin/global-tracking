@@ -12,8 +12,7 @@ export const reactAdapter: Adapter = {
     const fiber = getOwnFiber(el)
     if (fiber === null) return false
 
-    const props = (fiber as { memoizedProps?: Record<string, unknown> | null }).memoizedProps
-    if (props == null) return false
+    const props = getFiberProps(fiber)
     return handlers.some((handler) => typeof props[handler] === 'function')
   },
 

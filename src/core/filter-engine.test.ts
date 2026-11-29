@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { findTrackableElement, isIgnored, isDisabled } from './filter-engine'
+import { findTargetElement, isIgnored, isDisabled } from './filter-engine'
 import { type Adapter, noAdapter } from './adapter'
 
 /** Reports a handler only on the given elements. */
@@ -68,14 +68,14 @@ describe('isDisabled', () => {
   })
 })
 
-describe('findTrackableElement', () => {
+describe('findTargetElement', () => {
   function find(params: {
     target: Element
     ignoreSelectors?: readonly string[]
     eventType: string
     adapter?: Adapter
   }) {
-    return findTrackableElement({
+    return findTargetElement({
       target: params.target,
       ignoreSelectors: params.ignoreSelectors ?? [],
       eventType: params.eventType,

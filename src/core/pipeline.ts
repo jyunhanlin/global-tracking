@@ -1,6 +1,6 @@
 import type { TrackEvent, TrackCallback, ListenerOptions, SchedulingOptions } from './types'
 import type { Adapter } from './adapter'
-import { findTrackableElement } from './filter-engine'
+import { findTargetElement } from './filter-engine'
 import { createRegistry } from './registry'
 
 export interface Pipeline {
@@ -28,7 +28,7 @@ export function createPipeline(config: PipelineConfig): Pipeline {
       if (!(target instanceof Element)) return null
 
       const { adapter } = config
-      const targetElement = findTrackableElement({
+      const targetElement = findTargetElement({
         target,
         ignoreSelectors: config.ignoreSelectors,
         eventType: domEvent.type,

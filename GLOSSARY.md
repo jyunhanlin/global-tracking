@@ -1,0 +1,37 @@
+# Global Tracking
+
+Reports user interactions on a web page, together with what the page's UI framework knows about the element the user acted on.
+
+## Language
+
+**Core**:
+The framework-independent part of the library. It works on its own, without knowing which UI framework rendered the page.
+_Avoid_: base, vanilla, engine
+
+**Adapter**:
+The part that answers questions about an element on behalf of one UI framework. There is one adapter per framework.
+_Avoid_: plugin, integration, binding, introspector
+
+**Track event**:
+One reported user interaction: the DOM event, its target element, and what the adapter knows about that element.
+_Avoid_: tracking event, interaction
+
+**Target element**:
+The element a track event describes. It can differ from the element where the DOM event happened.
+_Avoid_: trackable element, source element
+
+**Component name**:
+The name of the nearest framework component that rendered the target element.
+_Avoid_: fiber name, owner
+
+**Target props**:
+The props the framework passed to the target element itself. They are not the props of the component that the component name refers to.
+_Avoid_: fiber props, component props, element props
+
+**Event category**:
+The group an event type belongs to: Pointer, Form or Ambient. The category decides how the target element is found and which elements are skipped.
+_Avoid_: event kind, event group
+
+**Interactive element**:
+An element a user is meant to act on: a native control, an element with an interactive ARIA role, or an element the adapter reports as handling the event.
+_Avoid_: clickable element, trackable element

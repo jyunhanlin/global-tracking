@@ -6,11 +6,11 @@ Global user interaction tracking for any web page. It captures clicks, form even
 
 The package has three entries. All export the same `init` function and the same types.
 
-| Import | What you get |
-|--------|--------------|
-| `global-tracking` | The core only. Works on any page, with any framework or none. An element is interactive by tag or ARIA role. `componentName` and `targetProps` are always `null`. |
-| `global-tracking/react` | The core plus the React adapter. It reads React fibers to find the component name and the props of the target element, and it also treats an element with a React handler (for example `onClick`) as interactive. |
-| `global-tracking/vue` | The core plus the Vue adapter. It reads the vnode tree that Vue keeps in memory to find the component name and the props of the target element, and it also treats an element with a Vue listener (for example `@click`) as interactive. It works on a default production build, with no plugin and no build flag. |
+| Import                  | What you get                                                                                                                                                                                                                                                                                                       |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `global-tracking`       | The core only. Works on any page, with any framework or none. An element is interactive by tag or ARIA role. `componentName` and `targetProps` are always `null`.                                                                                                                                                  |
+| `global-tracking/react` | The core plus the React adapter. It reads React fibers to find the component name and the props of the target element, and it also treats an element with a React handler (for example `onClick`) as interactive.                                                                                                  |
+| `global-tracking/vue`   | The core plus the Vue adapter. It reads the vnode tree that Vue keeps in memory to find the component name and the props of the target element, and it also treats an element with a Vue listener (for example `@click`) as interactive. It works on a default production build, with no plugin and no build flag. |
 
 `react`, `react-dom` and `vue` (>=3.2.0) are optional peer dependencies. A core-only install needs none of them, and each adapter needs only its own framework.
 
@@ -44,12 +44,12 @@ const tracker = init()
 // Track all clicks on interactive elements
 const unsubscribe = tracker.on('click', (event) => {
   console.log(event.targetElement.tagName) // 'BUTTON'
-  console.log(event.componentName)         // 'SubmitButton' — nearest component that rendered the <button>
-  console.log(event.targetProps)           // { type: 'submit', onClick: [Function], ... } — the <button>'s own props
+  console.log(event.componentName) // 'SubmitButton' — nearest component that rendered the <button>
+  console.log(event.targetProps) // { type: 'submit', onClick: [Function], ... } — the <button>'s own props
 })
 
 // Clean up
-unsubscribe()     // remove this listener
+unsubscribe() // remove this listener
 tracker.destroy() // remove all listeners and DOM bindings
 ```
 
@@ -62,7 +62,7 @@ const tracker = init()
 
 tracker.on('click', (event) => {
   console.log(event.componentName) // 'Card' — nearest named component that contains the element
-  console.log(event.targetProps)   // { class: 'btn', 'data-track': 'buy', onClick: [Function] }
+  console.log(event.targetProps) // { class: 'btn', 'data-track': 'buy', onClick: [Function] }
 })
 ```
 
@@ -75,8 +75,8 @@ const tracker = init()
 
 tracker.on('click', (event) => {
   console.log(event.targetElement.tagName) // 'BUTTON'
-  console.log(event.componentName)         // null — the core has no adapter
-  console.log(event.targetProps)           // null
+  console.log(event.componentName) // null — the core has no adapter
+  console.log(event.targetProps) // null
 })
 ```
 
@@ -91,20 +91,20 @@ const tracker = init({
   enabled: true,
   ignoreSelectors: ['.no-track', '[data-private]'],
   debug: false,
-  debounce: 300,               // global default: debounce all callbacks by 300ms
+  debounce: 300, // global default: debounce all callbacks by 300ms
   // throttle: 200,            // or throttle (mutually exclusive with debounce/idle)
   // idle: 2000,               // or idle via requestIdleCallback (mutually exclusive)
 })
 ```
 
-| Option | Type | Description |
-|--------|------|-------------|
-| `enabled` | `boolean` | Toggle tracking on/off (default: `true`) |
-| `ignoreSelectors` | `string[]` | CSS selectors to exclude from tracking |
-| `debug` | `boolean` | Log events to `console.debug` (default: `false`) |
-| `debounce` | `number` | Global default: debounce all callbacks (ms) |
-| `throttle` | `number` | Global default: throttle all callbacks (ms) |
-| `idle` | `number` | Global default: defer all callbacks via `requestIdleCallback` with timeout (ms) |
+| Option            | Type       | Description                                                                     |
+| ----------------- | ---------- | ------------------------------------------------------------------------------- |
+| `enabled`         | `boolean`  | Toggle tracking on/off (default: `true`)                                        |
+| `ignoreSelectors` | `string[]` | CSS selectors to exclude from tracking                                          |
+| `debug`           | `boolean`  | Log events to `console.debug` (default: `false`)                                |
+| `debounce`        | `number`   | Global default: debounce all callbacks (ms)                                     |
+| `throttle`        | `number`   | Global default: throttle all callbacks (ms)                                     |
+| `idle`            | `number`   | Global default: defer all callbacks via `requestIdleCallback` with timeout (ms) |
 
 `debounce`, `throttle`, and `idle` are mutually exclusive — priority: `debounce` > `throttle` > `idle`.
 
@@ -125,13 +125,13 @@ tracker.on('click', handler, { selector: 'nav a' })
 
 **Options:**
 
-| Option | Type | Description |
-|--------|------|-------------|
-| `debounce` | `number` | Debounce the callback by the given milliseconds |
-| `throttle` | `number` | Throttle the callback by the given milliseconds |
-| `idle` | `number` | Defer callback via `requestIdleCallback` with the given timeout in milliseconds. Falls back to `setTimeout` in unsupported environments |
-| `once` | `boolean` | Automatically unsubscribe after the first invocation |
-| `selector` | `string` | Only fire the callback when the target matches the CSS selector (global `ignoreSelectors` is still applied first) |
+| Option     | Type      | Description                                                                                                                             |
+| ---------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `debounce` | `number`  | Debounce the callback by the given milliseconds                                                                                         |
+| `throttle` | `number`  | Throttle the callback by the given milliseconds                                                                                         |
+| `idle`     | `number`  | Defer callback via `requestIdleCallback` with the given timeout in milliseconds. Falls back to `setTimeout` in unsupported environments |
+| `once`     | `boolean` | Automatically unsubscribe after the first invocation                                                                                    |
+| `selector` | `string`  | Only fire the callback when the target matches the CSS selector (global `ignoreSelectors` is still applied first)                       |
 
 `debounce`, `throttle`, and `idle` are mutually exclusive (priority: `debounce` > `throttle` > `idle`). When a listener sets any of these, it overrides the global scheduling config entirely. Use `{ debounce: 0 }`, `{ throttle: 0 }`, or `{ idle: 0 }` to explicitly opt out of a global default.
 
@@ -145,14 +145,14 @@ Set a default scheduling strategy at the tracker level. Per-listener options ove
 const tracker = init({ idle: 2000 })
 
 // All listeners inherit idle: 2000
-tracker.on('click', cb)                          // idle 2000ms
-tracker.on('scroll', cb)                         // idle 2000ms
+tracker.on('click', cb) // idle 2000ms
+tracker.on('scroll', cb) // idle 2000ms
 
 // Per-listener override (group override — global idle ignored)
-tracker.on('input', cb, { debounce: 300 })       // debounce 300ms
+tracker.on('input', cb, { debounce: 300 }) // debounce 300ms
 
 // Explicit opt-out
-tracker.on('click', importantCb, { idle: 0 })    // sync execution
+tracker.on('click', importantCb, { idle: 0 }) // sync execution
 ```
 
 ### `tracker.getLastEvent(): TrackEvent | null`
@@ -164,10 +164,13 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') {
     const last = tracker.getLastEvent()
     if (last) {
-      navigator.sendBeacon('/analytics', JSON.stringify({
-        component: last.componentName,
-        element: last.targetElement.tagName,
-      }))
+      navigator.sendBeacon(
+        '/analytics',
+        JSON.stringify({
+          component: last.componentName,
+          element: last.targetElement.tagName,
+        }),
+      )
     }
   }
 })
@@ -183,9 +186,9 @@ Each callback receives a `TrackEvent`:
 
 ```ts
 interface TrackEvent {
-  nativeEvent: Event                                  // original DOM event
-  targetElement: Element                              // resolved target element (may differ from nativeEvent.target)
-  componentName: string | null                        // nearest component that rendered targetElement
+  nativeEvent: Event // original DOM event
+  targetElement: Element // resolved target element (may differ from nativeEvent.target)
+  componentName: string | null // nearest component that rendered targetElement
   targetProps: Readonly<Record<string, unknown>> | null // props passed to targetElement itself (original types)
 }
 ```
@@ -211,11 +214,11 @@ The library intentionally keeps `TrackEvent` minimal — use `nativeEvent` and `
 
 Each event type belongs to a category. The category decides how `targetElement` is resolved and which elements are skipped.
 
-| Category | Event types | `targetElement` | Skips disabled elements |
-|----------|-------------|-----------------|-------------------------|
-| Pointer | `click`, `touchstart`, `touchend` | Nearest interactive element, walking up at most 10 ancestors from the event target. No interactive element found → event not tracked | Yes |
-| Form | `input`, `change`, `focus`, `blur`, `submit` | The event target | Yes |
-| Ambient | `scroll`, `keydown`, `keyup`, `copy`, `paste`, `resize`, `popstate`, `hashchange`, and any other event type | The event target | No |
+| Category | Event types                                                                                                 | `targetElement`                                                                                                                      | Skips disabled elements |
+| -------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ----------------------- |
+| Pointer  | `click`, `touchstart`, `touchend`                                                                           | Nearest interactive element, walking up at most 10 ancestors from the event target. No interactive element found → event not tracked | Yes                     |
+| Form     | `input`, `change`, `focus`, `blur`, `submit`                                                                | The event target                                                                                                                     | Yes                     |
+| Ambient  | `scroll`, `keydown`, `keyup`, `copy`, `paste`, `resize`, `popstate`, `hashchange`, and any other event type | The event target                                                                                                                     | No                      |
 
 An element is **interactive** when:
 

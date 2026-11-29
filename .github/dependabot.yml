@@ -5,8 +5,8 @@ updates:
   # Each directory gets one grouped PR per week.
   - package-ecosystem: npm
     directories:
-      - "/"
-      - "/playground"
+      - '/'
+      - '/playground'
     schedule:
       interval: weekly
     # pnpm 12 refuses versions younger than minimumReleaseAge (1 day by default),
@@ -17,14 +17,14 @@ updates:
     groups:
       npm-dependencies:
         patterns:
-          - "*"
+          - '*'
     commit-message:
       prefix: chore
       include: scope
 
   # GitHub Actions used in .github/workflows
   - package-ecosystem: github-actions
-    directory: "/"
+    directory: '/'
     schedule:
       interval: weekly
     cooldown:
@@ -32,6 +32,6 @@ updates:
     groups:
       github-actions:
         patterns:
-          - "*"
+          - '*'
     commit-message:
       prefix: ci

@@ -1,14 +1,14 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { ref } from 'vue'
 
-defineProps<{ rows: number }>();
+defineProps<{ rows: number }>()
 // Changes on each pick, so the list re-renders and its static buttons lose `el`.
-const picked = ref<number | null>(null);
+const picked = ref<number | null>(null)
 </script>
 
 <template>
   <div>
-    <p class="muted">Picked: {{ picked ?? "none" }}</p>
+    <p class="muted">Picked: {{ picked ?? 'none' }}</p>
     <ol class="big-list">
       <li v-for="i in rows" :key="i">
         <span>#{{ i }}</span>

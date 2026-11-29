@@ -3,6 +3,8 @@ dist/
 coverage/
 *.tsbuildinfo
 .DS_Store
-docs/
+docs/*
+!docs/agents/
+!docs/adr/
 playground/node_modules/
 playground/dist/

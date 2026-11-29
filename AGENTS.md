@@ -11,3 +11,7 @@ The five default triage labels: `needs-triage`, `needs-info`, `ready-for-agent`,
 ### Domain docs
 
 Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+
+### Workflow
+
+Feature work runs `/grill-with-docs` → `/to-spec` (a GitHub issue) → `/implement #<issue>`. Hand work to another pane as `/mattpocock-skills:implement #<issue>`; the issue is the only handoff document.

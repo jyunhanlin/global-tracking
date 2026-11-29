@@ -21,7 +21,7 @@ The element a track event describes. It can differ from the element where the DO
 _Avoid_: trackable element, source element
 
 **Component name**:
-The name of the nearest framework component that rendered the target element.
+The name of the nearest named component that contains the target element in the rendered tree; components that the framework itself supplies are skipped. For an element passed into another component, this is the receiving component, not the one whose code wrote the element.
 _Avoid_: fiber name, owner
 
 **Target props**:

@@ -1,8 +1,9 @@
 import { defineConfig } from 'tsdown'
 
 export default defineConfig({
-  // Two public entries: core (global-tracking) and React (global-tracking/react).
-  entry: ['src/index.ts', 'src/react/index.ts'],
+  // Three public entries: core (global-tracking), React (global-tracking/react)
+  // and Vue (global-tracking/vue).
+  entry: ['src/index.ts', 'src/react/index.ts', 'src/vue/index.ts'],
   format: ['esm', 'cjs'],
   outDir: 'dist',
   dts: true,

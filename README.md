@@ -1,24 +1,26 @@
 # global-tracking
 
-Global user interaction tracking for any web page. It captures clicks, form events and ambient events through DOM event delegation. An optional React adapter (React 16–19) adds the component name and the props of the element the user acted on.
+Global user interaction tracking for any web page. It captures clicks, form events and ambient events through DOM event delegation. Optional adapters for React (16–19) and Vue (3.2 and later) add the component name and the props of the element the user acted on.
 
 ## Entries
 
-The package has two entries. Both export the same `init` function and the same types.
+The package has three entries. All export the same `init` function and the same types.
 
 | Import | What you get |
 |--------|--------------|
 | `global-tracking` | The core only. Works on any page, with any framework or none. An element is interactive by tag or ARIA role. `componentName` and `targetProps` are always `null`. |
 | `global-tracking/react` | The core plus the React adapter. It reads React fibers to find the component name and the props of the target element, and it also treats an element with a React handler (for example `onClick`) as interactive. |
+| `global-tracking/vue` | The core plus the Vue adapter. It reads the vnode tree that Vue keeps in memory to find the component name and the props of the target element, and it also treats an element with a Vue listener (for example `@click`) as interactive. It works on a default production build, with no plugin and no build flag. |
 
-`react` and `react-dom` are optional peer dependencies. A core-only install does not need them.
+`react`, `react-dom` and `vue` (>=3.2.0) are optional peer dependencies. A core-only install needs none of them, and each adapter needs only its own framework.
 
 ## Features
 
 - **Zero-config** — no provider or HOC needed
-- **Framework-independent core** — use it on any page; add the React adapter when you want component data
+- **Framework-independent core** — use it on any page; add the React or Vue adapter when you want component data
 - **React introspection** (`global-tracking/react`) — reports the nearest React component name and the target element's own React props (original types, not stringified)
-- **Smart filtering** — only tracks interactive elements (buttons, links, ARIA roles, and with the React adapter, elements with React handlers)
+- **Vue introspection** (`global-tracking/vue`) — the same data for Vue 3 apps, on a production build, with no change to the app
+- **Smart filtering** — only tracks interactive elements (buttons, links, ARIA roles, and with an adapter, elements with framework handlers)
 - **Three event categories** — Pointer, Form, and Ambient (see [Event categories](#event-categories))
 - **Listener options** — debounce, throttle, idle (requestIdleCallback), once, CSS selector filtering
 - **Global scheduling** — set default debounce, throttle, or idle at tracker level; per-listener overrides
@@ -49,6 +51,19 @@ const unsubscribe = tracker.on('click', (event) => {
 // Clean up
 unsubscribe()     // remove this listener
 tracker.destroy() // remove all listeners and DOM bindings
+```
+
+Vue app (call it anywhere: before or after the app mounts):
+
+```ts
+import { init } from 'global-tracking/vue'
+
+const tracker = init()
+
+tracker.on('click', (event) => {
+  console.log(event.componentName) // 'Card' — nearest named component that contains the element
+  console.log(event.targetProps)   // { class: 'btn', 'data-track': 'buy', onClick: [Function] }
+})
 ```
 
 Any other page:
@@ -182,6 +197,12 @@ With `global-tracking/react`:
 - `componentName` is the name of the nearest function or class component above `targetElement`. When `targetElement` has no React fiber of its own (for example markup from `dangerouslySetInnerHTML`), the lookup starts from its nearest ancestor that has one, at most 10 levels up.
 - `targetProps` holds the props React passed to `targetElement` itself, not the props of the component named in `componentName`. When `targetElement` has no React fiber of its own, `targetProps` is `null`. It never holds an ancestor's props.
 
+With `global-tracking/vue`:
+
+- `componentName` is the name of the nearest named component that contains `targetElement` in the rendered tree. Content passed into a slot reports the component that receives it: for a button written inside `<Card>`, the name is `Card`. Components without a name and Vue's own `Transition`, `TransitionGroup` and `KeepAlive` are skipped. The name is `name`, then the name the compiler infers for `<script setup>` from the file name; for a function component, `displayName`, then the function name. A template-only component (no `<script>`) has no name in a production build.
+- `targetProps` holds the props of the element's own vnode, including attributes and listeners that a parent put on a component's root element. It is `{}` for an element that Vue rendered without props, and `null` for an element that Vue did not render (`v-html` content, a node inserted by another script) or for an element in a long run of static markup that the compiler turned into one HTML string. For those elements, `componentName` comes from the nearest ancestor that Vue rendered.
+- When the adapter is not sure which vnode an element belongs to, `targetProps` is `null`. It never holds the props of a different element.
+
 To attach rich data, put it on the element: `<div onClick={...} data-tracking-payload={{ feature: 'card', index: 0 }}>` gives you the object as-is in `targetProps`, which avoids the `[object Object]` problem of HTML `data-*` attributes.
 
 The library intentionally keeps `TrackEvent` minimal — use `nativeEvent` and `targetElement` to extract any DOM information you need.
@@ -200,11 +221,26 @@ An element is **interactive** when:
 
 1. it is a `button`, `a`, `input`, `select`, `textarea`, `summary`, or `details` element, or
 2. it has an interactive ARIA `role` (for example `button`, `link`, `menuitem`, `tab`, `checkbox`), or
-3. with `global-tracking/react` only: it has a matching React handler on its own props (for `click`: `onClick`, `onMouseDown`, `onMouseUp`, `onPointerDown`, `onPointerUp`).
+3. with an adapter only: the element itself has a matching framework handler. For `click`, the click handler and the mouse-down, mouse-up, pointer-down and pointer-up handlers count (`onClick`, `onMouseDown`, ... in React; `@click`, `@mousedown`, ... in Vue, with or without `.once`, `.capture` or `.passive`). A handler on an ancestor does not make a child interactive.
 
-With the core entry, a `<div onClick={...}>` without a tag or role match is not tracked. Give it `role="button"` or use `global-tracking/react`.
+With the core entry, a `<div onClick={...}>` or `<div @click="...">` without a tag or role match is not tracked. Give it `role="button"` or use an adapter.
 
 An element is **disabled** when it has the `disabled` attribute or `aria-disabled="true"`. `ignoreSelectors` applies to every category and also matches ancestors.
+
+## Vue adapter
+
+A production build of Vue puts no component data on DOM elements. So the Vue adapter finds each app from its mount container, walks the vnode tree that Vue keeps in memory, and keeps an index from element to component. It rebuilds the index only when an event lands on an element that the index does not know. After a re-render, Vue's production build drops the DOM reference of static children; the adapter then matches child vnodes to child nodes by position, as Vue's SSR hydration does, and reports `null` when the match is not sure. See [ADR-0002](docs/adr/0002-vue-adapter-reads-the-vnode-tree.md).
+
+Supported: Vue 3.2 or later, development and production builds (one code path; the development build keeps more DOM references, so where production gives `null` because another script changed the DOM, development can still give the props), Teleport, components with more than one root element, KeepAlive, Suspense, TransitionGroup, apps rendered on the server and hydrated, apps that mount after `init()`, and several apps on one page.
+
+Limits:
+
+- No page that mixes frameworks. One tracker has one adapter; two `init()` calls on one page (for example from `global-tracking/react` and `global-tracking/vue`) report each event twice.
+- No Vapor mode, no Vue 2.
+- No custom elements and no shadow DOM.
+- Vue has no marker on its transition components, so the adapter skips them by name. A component of your own named `Transition`, `BaseTransition` or `TransitionGroup` is skipped too.
+- The adapter depends on Vue internals (`__vue_app__`, `_vnode`, `subTree`, `suspense.activeBranch`, the `_vei` listener record). A future Vue release can change them.
+- Cost: the first event on an element that the index does not know rebuilds the index. Measured once in desktop Chrome on the playground's Vue page (about 30,000 elements, one component with 10,000 rows): a rebuild took about 21 ms, and a lookup with the index took about 2 ms. ADR-0002 has earlier numbers from headless Chrome. Neither is from a real user device. Use the playground's Vue page to measure your own case.
 
 ## TypeScript
 
@@ -218,7 +254,7 @@ import type {
   SchedulingOptions, // { debounce?, throttle?, idle? } — shared by TrackerConfig and ListenerOptions
   TrackEvent,
   TrackCallback,
-} from 'global-tracking' // or 'global-tracking/react'
+} from 'global-tracking' // or 'global-tracking/react', 'global-tracking/vue'
 ```
 
 ## Migrating from react-global-tracking 0.3
@@ -243,6 +279,15 @@ pnpm format          # oxfmt (write)
 pnpm format:check    # oxfmt (check only)
 pnpm typecheck       # tsc --noEmit
 pnpm build           # ESM + CJS + .d.ts via tsdown
+```
+
+The Vue tests run on the Vue production build, and a second time on Vue 3.2, in the same run (see `vitest.config.ts`).
+
+The playground has a React page and a Vue page. The Vue page shows each track event and the lookup time:
+
+```bash
+pnpm build && cd playground && pnpm install && pnpm build && pnpm exec vite preview
+# open /vue.html
 ```
 
 ## License

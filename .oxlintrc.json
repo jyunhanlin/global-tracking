@@ -13,6 +13,15 @@
         "unicorn/consistent-function-scoping": "off",
         "no-extraneous-class": "off"
       }
+    },
+    {
+      "files": ["src/vue/**/*.ts"],
+      "rules": {
+        "no-underscore-dangle": [
+          "warn",
+          { "allow": ["_vnode", "_vei", "__vue_app__", "__name", "__isKeepAlive"] }
+        ]
+      }
     }
   ],
   "ignorePatterns": ["dist", "coverage"]

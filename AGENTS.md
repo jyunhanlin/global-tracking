@@ -14,4 +14,4 @@ Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/ag
 
 ### Workflow
 
-Feature work runs `/grill-with-docs` → `/to-spec` (a GitHub issue) → `/implement #<issue>`. Hand work to another pane as `/mattpocock-skills:implement #<issue>`; the issue is the only handoff document.
+Feature work runs `/grill-with-docs` → `/to-spec` (a GitHub issue) → `/implement #<issue>`. When the spec is too large for one context window, run `/to-tickets` after `/to-spec` and give each ticket its own `/implement`. Hand work to another pane as `/mattpocock-skills:implement #<issue>`; the issue is the only handoff document.

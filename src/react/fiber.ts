@@ -61,7 +61,7 @@ interface FiberNode {
   return: FiberNode | null
 }
 
-/** Name of the nearest function or class component above `fiber`. */
+/** Name of the nearest function, class or forwardRef component above `fiber`. */
 export function findComponentName(fiber: object): string | null {
   let current: FiberNode | null = (fiber as FiberNode).return
   let depth = 0
@@ -80,10 +80,26 @@ export function getFiberProps(fiber: object): Readonly<Record<string, unknown>> 
   return (fiber as FiberNode).memoizedProps ?? {}
 }
 
+type NamedFunction = Function & { displayName?: string }
+
 function getTypeName(fiber: FiberNode): string | null {
   const type = fiber.type
   if (typeof type === 'function') {
-    return (type as any).displayName ?? type.name ?? null
+    return functionName(type)
+  }
+  // forwardRef: the type is an object, and the named function is in type.render.
+  // User code sets displayName on the object, so read it before the render function.
+  if (typeof type === 'object' && type !== null) {
+    const { displayName, render } = type as { displayName?: string; render?: unknown }
+    if (typeof render === 'function') {
+      return displayName || functionName(render)
+    }
   }
   return null
+}
+
+// `||`, not `??`: an anonymous function has the name '', and an empty name
+// must not stop the walk to the nearest named component.
+function functionName(fn: NamedFunction): string | null {
+  return fn.displayName || fn.name || null
 }

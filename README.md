@@ -194,7 +194,7 @@ With the core entry (`global-tracking`), `componentName` and `targetProps` are a
 
 With `global-tracking/react`:
 
-- `componentName` is the name of the nearest function or class component above `targetElement`. When `targetElement` has no React fiber of its own (for example markup from `dangerouslySetInnerHTML`), the lookup starts from its nearest ancestor that has one, at most 10 levels up.
+- `componentName` is the name of the nearest named function, class or `forwardRef` component above `targetElement`. When `targetElement` has no React fiber of its own (for example markup from `dangerouslySetInnerHTML`), the lookup starts from its nearest ancestor that has one, at most 10 levels up.
 - `targetProps` holds the props React passed to `targetElement` itself, not the props of the component named in `componentName`. When `targetElement` has no React fiber of its own, `targetProps` is `null`. It never holds an ancestor's props.
 
 With `global-tracking/vue`:

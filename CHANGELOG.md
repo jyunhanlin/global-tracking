@@ -1,5 +1,11 @@
 # global-tracking
 
+## 0.4.1
+
+### Patch Changes
+
+- 9d04afd: Add `typesVersions` so TypeScript projects with `moduleResolution: node` (node10) find the types of `global-tracking/react`.
+
 ## 0.4.0
 
 ### Minor Changes

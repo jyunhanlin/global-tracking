@@ -74,7 +74,8 @@
     "format": "oxfmt --write .",
     "format:check": "oxfmt --check .",
     "typecheck": "tsc --noEmit",
-    "check": "pnpm lint && pnpm format:check && pnpm typecheck"
+    "check": "pnpm lint && pnpm format:check && pnpm typecheck",
+    "release": "changeset version && V=$(node -p \"require('./package.json').version\") && git add -A .changeset CHANGELOG.md package.json && git commit -m \"chore: release v$V\" && git tag -a \"v$V\" -m \"v$V\" && git push origin main \"v$V\""
   },
   "devDependencies": {
     "@changesets/cli": "^3.0.3",

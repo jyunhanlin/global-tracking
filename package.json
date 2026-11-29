@@ -1,6 +1,6 @@
 {
   "name": "global-tracking",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Global user interaction tracking for any web page, with optional React and Vue adapters for component names and props",
   "keywords": [
     "analytics",

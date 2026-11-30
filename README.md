@@ -230,19 +230,45 @@ With the core entry, a `<div onClick={...}>` or `<div @click="...">` without a t
 
 An element is **disabled** when it has the `disabled` attribute or `aria-disabled="true"`. `ignoreSelectors` applies to every category and also matches ancestors.
 
-## Vue adapter
+## Adapters
 
-A production build of Vue puts no component data on DOM elements. So the Vue adapter finds each app from its mount container, walks the vnode tree that Vue keeps in memory, and keeps an index from element to component. It rebuilds the index only when an event lands on an element that the index does not know. After a re-render, Vue's production build drops the DOM reference of static children; the adapter then matches child vnodes to child nodes by position, as Vue's SSR hydration does, and reports `null` when the match is not sure. See [ADR-0002](docs/adr/0002-vue-adapter-reads-the-vnode-tree.md).
+An adapter reads what its framework keeps on DOM elements or in memory. It imports nothing from the framework.
 
-Supported: Vue 3.2 or later, development and production builds (one code path; the development build keeps more DOM references, so where production gives `null` because another script changed the DOM, development can still give the props), Teleport, components with more than one root element, KeepAlive, Suspense, TransitionGroup, apps rendered on the server and hydrated, apps that mount after `init()`, and several apps on one page.
+Limits for both adapters:
+
+- No page that mixes frameworks. One tracker has one adapter; two `init()` calls on one page (for example from `global-tracking/react` and `global-tracking/vue`) report each event twice.
+- Each adapter depends on framework internals. A future framework release can change them.
+
+### React
+
+The React adapter reads the fiber that React puts on each element it renders.
+
+- `componentName`: the nearest function, class or `forwardRef` component above the target element. A `displayName` wins over the function name. An anonymous component is skipped.
+- `targetProps`: the props of the target element's own fiber, with their original types.
+- Interactive element: the element's own props have a handler for the event type. For `click` this is `onClick`, `onMouseDown`, `onMouseUp`, `onPointerDown` or `onPointerUp`. A handler on an ancestor does not count.
+
+Supported: React 16 to 19, `forwardRef`, `memo(forwardRef(...))`, and markup without its own fiber (for example from `dangerouslySetInnerHTML`).
 
 Limits:
 
-- No page that mixes frameworks. One tracker has one adapter; two `init()` calls on one page (for example from `global-tracking/react` and `global-tracking/vue`) report each event twice.
+- Markup without its own fiber gets the `componentName` of its nearest React ancestor, but its `targetProps` is `null`.
+- The search for the nearest fiber stops after 10 parent elements, and the search for a component name stops after 50 fibers. Past these limits the value is `null`.
+- The tests render with React 19. For React 16 to 18, only the lookup of the fiber property is tested.
+- Internals used: the `__reactFiber$` and `__reactInternalInstance$` properties, and the fiber fields `type`, `memoizedProps` and `return`.
+
+### Vue
+
+A production build of Vue puts no component data on DOM elements. So the Vue adapter finds each app from its mount container, walks the vnode tree that Vue keeps in memory, and keeps an index from element to component. See [ADR-0002](docs/adr/0002-vue-adapter-reads-the-vnode-tree.md).
+
+Supported: Vue 3.2 or later, development and production builds, Teleport, components with more than one root element, KeepAlive, Suspense, TransitionGroup, apps rendered on the server and hydrated, apps that mount after `init()`, and several apps on one page.
+
+Limits:
+
 - No Vapor mode, no Vue 2.
 - No custom elements and no shadow DOM.
+- After a re-render, Vue's production build drops the DOM reference of static children. The adapter then matches child vnodes to child nodes by position, as Vue's SSR hydration does, and reports `null` when the match is not sure. If another script changed the DOM, a production build can give `null` where a development build still gives the props.
 - Vue has no marker on its transition components, so the adapter skips them by name. A component of your own named `Transition`, `BaseTransition` or `TransitionGroup` is skipped too.
-- The adapter depends on Vue internals (`__vue_app__`, `_vnode`, `subTree`, `suspense.activeBranch`, the `_vei` listener record). A future Vue release can change them.
+- Internals used: `__vue_app__`, `_vnode`, `subTree`, `suspense.activeBranch` and the `_vei` listener record.
 - Cost: the first event on an element that the index does not know rebuilds the index. Measured once in desktop Chrome on the playground's Vue page (about 30,000 elements, one component with 10,000 rows): a rebuild took about 21 ms, and a lookup with the index took about 2 ms. ADR-0002 has earlier numbers from headless Chrome. Neither is from a real user device. Use the playground's Vue page to measure your own case.
 
 ## TypeScript

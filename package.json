@@ -1,7 +1,7 @@
 {
   "name": "global-tracking",
   "version": "0.5.1",
-  "description": "Global user interaction tracking for any web page, with optional React and Vue adapters for component names and props",
+  "description": "Zero-config click and form tracking through event delegation. Optional React and Vue adapters report the component name and props of the element the user acted on.",
   "keywords": [
     "analytics",
     "event-delegation",

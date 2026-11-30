@@ -260,16 +260,6 @@ import type {
 } from 'global-tracking' // or 'global-tracking/react', 'global-tracking/vue'
 ```
 
-## Migrating from react-global-tracking 0.3
-
-1. Replace the package: `npm uninstall react-global-tracking && npm install global-tracking`.
-2. Change the import to `global-tracking/react`. The `global-tracking` root entry has no React adapter.
-3. Replace `event.fiber?.componentName` with `event.componentName`.
-4. Replace `event.fiber?.props` with `event.targetProps`. It is `null` when there is no data, never `{}` from a missing fiber.
-5. Remove imports of the `FiberInfo` type. It no longer exists.
-6. Check code that reads props of markup without its own fiber (for example an `<a>` inside `dangerouslySetInnerHTML`). 0.3 returned the props of the nearest React ancestor. Now `targetProps` is `null` for such an element.
-7. The debug log prefix is now `[global-tracking]`.
-
 ## Development
 
 ```bash

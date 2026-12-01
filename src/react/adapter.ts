@@ -1,8 +1,8 @@
-import type { Adapter } from '../core/adapter'
+import type { CompleteAdapter } from '../core/adapter'
 import { findComponentName, getFiberProps, getOwnFiber, resolveNearestFiber } from './fiber'
 import { getHandlersForEvent } from './handlers'
 
-export const reactAdapter: Adapter = {
+export const reactAdapter: CompleteAdapter = {
   // Must use el's own fiber: the filter engine already walks ancestors, and a
   // nearest-fiber lookup would attribute an ancestor's handler to a non-React child.
   hasEventHandler(el, eventType) {

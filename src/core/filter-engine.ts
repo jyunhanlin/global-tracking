@@ -1,4 +1,4 @@
-import type { Adapter } from './adapter'
+import type { CompleteAdapter } from './adapter'
 import { getEventCategory, EventCategory } from './event-categories'
 import { safeClosest } from './utils/safe-selector'
 
@@ -42,7 +42,7 @@ interface FindTargetParams {
   readonly target: Element
   readonly ignoreSelectors: readonly string[]
   readonly eventType: string
-  readonly adapter: Adapter
+  readonly adapter: CompleteAdapter
 }
 
 /** Returns the target element of a track event, or null if the event is not tracked. */
@@ -60,7 +60,11 @@ export function findTargetElement(params: FindTargetParams): Element | null {
   }
 }
 
-function findPointerTarget(target: Element, eventType: string, adapter: Adapter): Element | null {
+function findPointerTarget(
+  target: Element,
+  eventType: string,
+  adapter: CompleteAdapter,
+): Element | null {
   let current: Element | null = target
   let depth = 0
 
@@ -75,7 +79,7 @@ function findPointerTarget(target: Element, eventType: string, adapter: Adapter)
   return null
 }
 
-function isInteractive(el: Element, eventType: string, adapter: Adapter): boolean {
+function isInteractive(el: Element, eventType: string, adapter: CompleteAdapter): boolean {
   // 1. Semantic tag
   if (INTERACTIVE_TAGS.has(el.tagName)) return true
 

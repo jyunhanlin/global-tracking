@@ -4,11 +4,11 @@ Global user interaction tracking for any web page. It captures clicks, form even
 
 ## Entries
 
-The package has three entries. All export the same `init` function and the same types.
+The package has three entries. Each exports an `init` function and the same types. Only the core entry's `init` takes an adapter that you write (see [Custom adapter](#custom-adapter)), and only the core entry exports the `Adapter` type.
 
 | Import                  | What you get                                                                                                                                                                                                                                                                                                       |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `global-tracking`       | The core only. Works on any page, with any framework or none. An element is interactive by tag or ARIA role. `componentName` and `targetProps` are always `null`.                                                                                                                                                  |
+| `global-tracking`       | The core only. Works on any page, with any framework or none. An element is interactive by tag or ARIA role. `componentName` and `targetProps` are `null`, unless you pass a [custom adapter](#custom-adapter).                                                                                                    |
 | `global-tracking/react` | The core plus the React adapter. It reads React fibers to find the component name and the props of the target element, and it also treats an element with a React handler (for example `onClick`) as interactive.                                                                                                  |
 | `global-tracking/vue`   | The core plus the Vue adapter. It reads the vnode tree that Vue keeps in memory to find the component name and the props of the target element, and it also treats an element with a Vue listener (for example `@click`) as interactive. It works on a default production build, with no plugin and no build flag. |
 
@@ -17,7 +17,7 @@ The package has three entries. All export the same `init` function and the same 
 ## Features
 
 - **Zero-config** — no provider or HOC needed
-- **Framework-independent core** — use it on any page; add the React or Vue adapter when you want component data
+- **Framework-independent core** — use it on any page; add the React or Vue adapter, or write your own, when you want component data
 - **React introspection** (`global-tracking/react`) — reports the nearest React component name and the target element's own React props (original types, not stringified)
 - **Vue introspection** (`global-tracking/vue`) — the same data for Vue 3 apps, on a production build, with no change to the app
 - **Smart filtering** — only tracks interactive elements (buttons, links, ARIA roles, and with an adapter, elements with framework handlers)
@@ -75,16 +75,16 @@ const tracker = init()
 
 tracker.on('click', (event) => {
   console.log(event.targetElement.tagName) // 'BUTTON'
-  console.log(event.componentName) // null — the core has no adapter
+  console.log(event.componentName) // null — no adapter
   console.log(event.targetProps) // null
 })
 ```
 
 ## API
 
-### `init(config?): Tracker`
+### `init(config?, adapter?): Tracker`
 
-Creates a tracker instance.
+Creates a tracker instance. Only the core entry's `init` takes `adapter`; see [Custom adapter](#custom-adapter).
 
 ```ts
 const tracker = init({
@@ -193,7 +193,7 @@ interface TrackEvent {
 }
 ```
 
-With the core entry (`global-tracking`), `componentName` and `targetProps` are always `null`.
+With the core entry (`global-tracking`) and no adapter, `componentName` and `targetProps` are always `null`. With a [custom adapter](#custom-adapter), they are what its `getComponentName` and `getProps` return.
 
 With `global-tracking/react`:
 
@@ -224,17 +224,17 @@ An element is **interactive** when:
 
 1. it is a `button`, `a`, `input`, `select`, `textarea`, `summary`, or `details` element, or
 2. it has an interactive ARIA `role` (for example `button`, `link`, `menuitem`, `tab`, `checkbox`), or
-3. with an adapter only: the element itself has a matching framework handler. For `click`, the click handler and the mouse-down, mouse-up, pointer-down and pointer-up handlers count (`onClick`, `onMouseDown`, ... in React; `@click`, `@mousedown`, ... in Vue, with or without `.once`, `.capture` or `.passive`). A handler on an ancestor does not make a child interactive.
+3. with an adapter only: the element itself has a matching framework handler (for a custom adapter: its `hasEventHandler` returns `true`). For `click`, the click handler and the mouse-down, mouse-up, pointer-down and pointer-up handlers count (`onClick`, `onMouseDown`, ... in React; `@click`, `@mousedown`, ... in Vue, with or without `.once`, `.capture` or `.passive`). A handler on an ancestor does not make a child interactive.
 
-With the core entry, a `<div onClick={...}>` or `<div @click="...">` without a tag or role match is not tracked. Give it `role="button"` or use an adapter.
+With the core entry and no adapter, a `<div onClick={...}>` or `<div @click="...">` without a tag or role match is not tracked. Give it `role="button"` or use an adapter.
 
 An element is **disabled** when it has the `disabled` attribute or `aria-disabled="true"`. `ignoreSelectors` applies to every category and also matches ancestors.
 
 ## Adapters
 
-An adapter reads what its framework keeps on DOM elements or in memory. It imports nothing from the framework.
+An adapter reads what its framework keeps on DOM elements or in memory. The React and Vue adapters import nothing from their framework.
 
-Limits for both adapters:
+Limits for the React and Vue adapters:
 
 - No page that mixes frameworks. One tracker has one adapter; two `init()` calls on one page (for example from `global-tracking/react` and `global-tracking/vue`) report each event twice.
 - Each adapter depends on framework internals. A future framework release can change them.
@@ -271,9 +271,49 @@ Limits:
 - Internals used: `__vue_app__`, `_vnode`, `subTree`, `suspense.activeBranch` and the `_vei` listener record.
 - Cost: the first event on an element that the index does not know rebuilds the index. Measured once in desktop Chrome on the playground's Vue page (about 30,000 elements, one component with 10,000 rows): a rebuild took about 21 ms, and a lookup with the index took about 2 ms. ADR-0002 has earlier numbers from headless Chrome. Neither is from a real user device. Use the playground's Vue page to measure your own case.
 
+### Custom adapter
+
+On another UI framework (for example Svelte, Solid, Preact or Lit), write your own adapter and pass it to `init` from the core entry as the second argument. Every method is optional. For a method you leave out, the tracker behaves as it does with no adapter.
+
+```ts
+import { init, type Adapter } from 'global-tracking'
+
+// Track any element with a data-track attribute, and report the attribute value as the component name.
+const adapter: Adapter = {
+  hasEventHandler: (el) => el.hasAttribute('data-track'),
+  // closest: a native <button> inside a data-track wrapper also gets the name.
+  getComponentName: (el) => el.closest('[data-track]')?.getAttribute('data-track') ?? null,
+}
+
+const tracker = init({}, adapter)
+
+tracker.on('click', (event) => {
+  console.log(event.componentName) // 'save' for a click inside <div data-track="save">
+})
+```
+
+| Method                           | What it does                                                                  |
+| -------------------------------- | ----------------------------------------------------------------------------- |
+| `hasEventHandler(el, eventType)` | Returns `true` when `el` itself handles `eventType`. `el` is then interactive |
+| `getComponentName(el)`           | Becomes `componentName`                                                       |
+| `getProps(el)`                   | Becomes `targetProps`                                                         |
+
+An adapter must follow three rules. The core does not check them.
+
+1. `hasEventHandler` describes the element itself. Do not look at ancestors: the core walks them already, so an adapter that looks at them makes the wrong element the target element.
+2. `getProps` describes the element itself.
+3. `getComponentName` can look at ancestors.
+
+How the core uses an adapter:
+
+- The core asks `hasEventHandler` only for Pointer events, and only after the tag and ARIA role checks fail. So an adapter can add interactive elements, but it cannot remove one. To exclude an element, use `ignoreSelectors`.
+- The core does not catch an error that an adapter method throws. The error reaches the console, and no callback runs for that event.
+
+Limit: you cannot combine a custom adapter with the React or Vue adapter. The `init` of `global-tracking/react` and `global-tracking/vue` takes no adapter.
+
 ## TypeScript
 
-All public types are exported from both entries:
+All three entries export the same public types. The core entry also exports `Adapter`:
 
 ```ts
 import type {
@@ -284,6 +324,8 @@ import type {
   TrackEvent,
   TrackCallback,
 } from 'global-tracking' // or 'global-tracking/react', 'global-tracking/vue'
+
+import type { Adapter } from 'global-tracking' // core entry only
 ```
 
 ## Development

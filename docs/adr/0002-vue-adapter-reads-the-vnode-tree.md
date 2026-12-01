@@ -24,4 +24,5 @@ This narrows one statement in ADR-0001, which says that adapters only read what 
 - The lookup has a cost. In headless Chrome, on a page with about 20,000 elements, one full build of the index took 14 ms (22 ms with 4x CPU throttling). One lookup with the index took 1.6 ms (2.1 ms) when the owning component had 10,000 children. A full build occurs only when the index does not have the element. These numbers are from a first implementation without the mapping by position, and they are not from a real user device.
 - The adapter holds state, so each tracker creates its own.
 - The adapter interface did not change for Vue. It stays internal and is not exported, which closes the open item in ADR-0001.
+- Update: #8 exports the interface through the core entry's `init(config?, adapter?)`, for adapters that a user writes. The Vue adapter itself stays internal.
 - One tracker has one adapter. A page that mixes frameworks is not supported: two trackers on one page report each event twice.

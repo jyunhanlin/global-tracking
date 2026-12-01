@@ -1,9 +1,9 @@
 import { describe, it, expect, vi } from 'vitest'
 import { findTargetElement, isIgnored, isDisabled } from './filter-engine'
-import { type Adapter, noAdapter } from './adapter'
+import { type CompleteAdapter, noAdapter } from './adapter'
 
 /** Reports a handler only on the given elements. */
-function handlerAdapter(...withHandler: Element[]): Adapter {
+function handlerAdapter(...withHandler: Element[]): CompleteAdapter {
   return {
     hasEventHandler: vi.fn((el: Element) => withHandler.includes(el)),
     getComponentName: () => null,
@@ -73,7 +73,7 @@ describe('findTargetElement', () => {
     target: Element
     ignoreSelectors?: readonly string[]
     eventType: string
-    adapter?: Adapter
+    adapter?: CompleteAdapter
   }) {
     return findTargetElement({
       target: params.target,

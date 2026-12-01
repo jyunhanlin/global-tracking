@@ -1,4 +1,4 @@
-import type { Adapter } from '../core/adapter'
+import type { CompleteAdapter } from '../core/adapter'
 import { findComponentName } from './component-name'
 import { hasVueListener } from './listeners'
 import { walkApp, walkInstance, type Instance, type VNode } from './vnode-tree'
@@ -16,7 +16,7 @@ interface Placement {
  * whose rendered tree contains it. The index stores instances, not vnodes:
  * a re-render replaces vnodes and keeps the instance.
  */
-export function createVueAdapter(): Adapter {
+export function createVueAdapter(): CompleteAdapter {
   let instances = new WeakMap<Node, Instance>()
   // Nodes that a rebuild did not find, such as v-html content. Without this,
   // each event on them would rebuild the index again.

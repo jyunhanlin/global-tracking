@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { createPipeline, type PipelineConfig } from './pipeline'
-import { type Adapter, noAdapter } from './adapter'
+import { type CompleteAdapter, noAdapter } from './adapter'
 
 function makeConfig(overrides: Partial<PipelineConfig> = {}): PipelineConfig {
   return {
@@ -12,7 +12,7 @@ function makeConfig(overrides: Partial<PipelineConfig> = {}): PipelineConfig {
 
 describe('createPipeline', () => {
   it('fills componentName and targetProps from the adapter', () => {
-    const adapter: Adapter = {
+    const adapter: CompleteAdapter = {
       hasEventHandler: () => false,
       getComponentName: vi.fn(() => 'SubmitButton'),
       getProps: vi.fn(() => ({ children: 'Submit' })),

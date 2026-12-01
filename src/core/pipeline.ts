@@ -1,5 +1,5 @@
 import type { TrackEvent, TrackCallback, ListenerOptions, SchedulingOptions } from './types'
-import type { Adapter } from './adapter'
+import type { CompleteAdapter } from './adapter'
 import { findTargetElement } from './filter-engine'
 import { createRegistry } from './registry'
 
@@ -14,7 +14,7 @@ export interface Pipeline {
 
 export interface PipelineConfig extends SchedulingOptions {
   readonly ignoreSelectors: readonly string[]
-  readonly adapter: Adapter
+  readonly adapter: CompleteAdapter
 }
 
 export function createPipeline(config: PipelineConfig): Pipeline {

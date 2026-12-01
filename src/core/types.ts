@@ -30,9 +30,9 @@ export interface ListenerOptions extends SchedulingOptions {
 export interface TrackEvent {
   readonly nativeEvent: Event
   readonly targetElement: Element
-  /** Nearest framework component that rendered targetElement. Always null in the core entry. */
+  /** Nearest framework component that rendered targetElement. Null in the core entry with no adapter. */
   readonly componentName: string | null
-  /** Props the framework passed to targetElement itself. Always null in the core entry. */
+  /** Props the framework passed to targetElement itself. Null in the core entry with no adapter. */
   readonly targetProps: Readonly<Record<string, unknown>> | null
 }
 

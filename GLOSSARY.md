@@ -9,7 +9,7 @@ The framework-independent part of the library. It works on its own, without know
 _Avoid_: base, vanilla, engine
 
 **Adapter**:
-The part that answers questions about an element on behalf of one UI framework. There is one adapter per framework.
+The part that answers questions about an element on behalf of a UI framework, or of rules that the page owner defines. The library includes one for React and one for Vue, and a user can supply their own. A tracker has at most one adapter.
 _Avoid_: plugin, integration, binding, introspector
 
 **Track event**:

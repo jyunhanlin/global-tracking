@@ -14,12 +14,28 @@ interface RegistryEntry {
 export interface Registry {
   add(eventType: string, callback: TrackCallback, options: ListenerOptions): () => void
   invoke(event: TrackEvent): void
-  getEventTypes(): Set<string>
   clear(): void
 }
 
-export function createRegistry(globalScheduling?: SchedulingOptions): Registry {
+/**
+ * Tells the owner of the registry when an event type gets its first callback
+ * and when it loses its last one, on every path that removes a callback:
+ * unsubscribe, `once` and clear().
+ */
+export interface EventTypeHooks {
+  onEventTypeAdded(eventType: string): void
+  onEventTypeRemoved(eventType: string): void
+}
+
+export function createRegistry(
+  globalScheduling: SchedulingOptions,
+  hooks: EventTypeHooks,
+): Registry {
   let entries: RegistryEntry[] = []
+
+  function hasCallbacks(eventType: string): boolean {
+    return entries.some((e) => e.eventType === eventType)
+  }
 
   function createEntry(
     eventType: string,
@@ -35,8 +51,11 @@ export function createRegistry(globalScheduling?: SchedulingOptions): Registry {
       wrappedCallback,
       options,
       unsubscribe: () => {
+        // A once listener already removed itself; a later call does nothing.
+        if (!entries.includes(entry)) return
         wrappedCallback.cancel?.()
         entries = entries.filter((e) => e !== entry)
+        if (!hasCallbacks(eventType)) hooks.onEventTypeRemoved(eventType)
       },
     }
     unsubscribeFn = entry.unsubscribe
@@ -46,11 +65,15 @@ export function createRegistry(globalScheduling?: SchedulingOptions): Registry {
   return {
     add(eventType: string, callback: TrackCallback, options: ListenerOptions): () => void {
       const entry = createEntry(eventType, callback, options)
+      const isFirst = !hasCallbacks(eventType)
       entries = [...entries, entry]
+      if (isFirst) hooks.onEventTypeAdded(eventType)
       return entry.unsubscribe
     },
 
     invoke(event: TrackEvent): void {
+      // Iterates the array as it was when the event arrived: a callback that
+      // removes an entry (once) replaces `entries` and does not stop the loop.
       for (const entry of entries) {
         if (entry.eventType !== event.nativeEvent.type) continue
 
@@ -64,15 +87,13 @@ export function createRegistry(globalScheduling?: SchedulingOptions): Registry {
       }
     },
 
-    getEventTypes(): Set<string> {
-      return new Set(entries.map((e) => e.eventType))
-    },
-
     clear(): void {
+      const eventTypes = new Set(entries.map((e) => e.eventType))
       for (const entry of entries) {
         entry.wrappedCallback.cancel?.()
       }
       entries = []
+      for (const eventType of eventTypes) hooks.onEventTypeRemoved(eventType)
     },
   }
 }
@@ -80,12 +101,12 @@ export function createRegistry(globalScheduling?: SchedulingOptions): Registry {
 function wrapCallback(
   callback: TrackCallback,
   options: ListenerOptions,
-  globalScheduling?: SchedulingOptions,
-  onceUnsubscribe?: () => void,
+  globalScheduling: SchedulingOptions,
+  onceUnsubscribe: () => void,
 ): TrackCallback & { cancel?: () => void } {
   // once wraps innermost — fires when the actual callback executes, not when scheduled
   let cb = callback
-  if (options.once === true && onceUnsubscribe != null) {
+  if (options.once === true) {
     let called = false
     cb = (event: TrackEvent) => {
       if (called) return
@@ -98,7 +119,7 @@ function wrapCallback(
   const scheduling =
     options.debounce != null || options.throttle != null || options.idle != null
       ? options
-      : (globalScheduling ?? {})
+      : globalScheduling
 
   // Priority: debounce > throttle > idle
   if (scheduling.debounce != null && scheduling.debounce > 0) {

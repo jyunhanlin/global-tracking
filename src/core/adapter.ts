@@ -26,7 +26,7 @@ export interface Adapter {
   getProps?(el: Element): Readonly<Record<string, unknown>> | null
 }
 
-/** An adapter with every method: what the pipeline and filter engine use. */
+/** An adapter with every method: what the tracker and filter engine use. */
 export type CompleteAdapter = Required<Adapter>
 
 /** Used by the core entry: interactivity comes from tag or ARIA role only. */

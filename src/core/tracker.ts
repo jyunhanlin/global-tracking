@@ -1,6 +1,7 @@
-import type { Tracker, TrackerConfig, TrackCallback, ListenerOptions } from './types'
+import type { Tracker, TrackerConfig, TrackCallback, ListenerOptions, TrackEvent } from './types'
 import { type Adapter, completeAdapter, noAdapter } from './adapter'
-import { createPipeline } from './pipeline'
+import { findTargetElement } from './filter-engine'
+import { createRegistry } from './registry'
 
 export function createTracker(config?: TrackerConfig, adapter: Adapter = noAdapter): Tracker {
   const enabled = config?.enabled ?? true
@@ -15,66 +16,66 @@ export function createTracker(config?: TrackerConfig, adapter: Adapter = noAdapt
     }
   }
 
-  // config also carries the global SchedulingOptions (debounce/throttle/idle)
-  const pipeline = createPipeline({ ...config, ignoreSelectors, adapter: completeAdapter(adapter) })
-  const attachedTypes = new Set<string>()
+  const adapterWithDefaults = completeAdapter(adapter)
+  let lastEvent: TrackEvent | null = null
   let destroyed = false
 
-  // One handler serves every event type: the pipeline reads event.type itself.
-  const handler = (event: Event): void => {
-    const trackEvent = pipeline.handleEvent(event)
-    if (debug && trackEvent !== null) {
+  function toTrackEvent(domEvent: Event): TrackEvent | null {
+    const target = domEvent.target
+    if (!(target instanceof Element)) return null
+
+    const targetElement = findTargetElement({
+      target,
+      ignoreSelectors,
+      eventType: domEvent.type,
+      adapter: adapterWithDefaults,
+    })
+    if (targetElement === null) return null
+
+    return {
+      nativeEvent: domEvent,
+      targetElement,
+      componentName: adapterWithDefaults.getComponentName(targetElement),
+      targetProps: adapterWithDefaults.getProps(targetElement),
+    }
+  }
+
+  // One handler serves every event type: the registry matches event.type itself.
+  const handler = (domEvent: Event): void => {
+    const trackEvent = toTrackEvent(domEvent)
+    if (trackEvent === null) return
+
+    registry.invoke(trackEvent)
+    lastEvent = trackEvent
+    if (debug) {
       console.debug('[global-tracking]', trackEvent)
     }
   }
 
-  // Lazily attaches one capture-phase listener per event type on document.
-  // Multiple on() calls for the same type share a single DOM listener;
-  // the pipeline fans out to all registered callbacks internally.
-  function ensureDomListener(eventType: string): void {
-    if (attachedTypes.has(eventType)) return
-
-    document.addEventListener(eventType, handler, true)
-    attachedTypes.add(eventType)
-  }
-
-  function removeDomListener(eventType: string): void {
-    if (!attachedTypes.has(eventType)) return
-
-    // Only remove if no more listeners for this type
-    if (!pipeline.getEventTypes().has(eventType)) {
-      document.removeEventListener(eventType, handler, true)
-      attachedTypes.delete(eventType)
-    }
-  }
+  // document has a capture listener for an event type only while the registry
+  // holds a callback for it. The registry owns that rule and reports each change.
+  const registry = createRegistry(
+    { debounce: config?.debounce, throttle: config?.throttle, idle: config?.idle },
+    {
+      onEventTypeAdded: (eventType) => document.addEventListener(eventType, handler, true),
+      onEventTypeRemoved: (eventType) => document.removeEventListener(eventType, handler, true),
+    },
+  )
 
   return {
     on(eventType: string, callback: TrackCallback, options?: ListenerOptions): () => void {
       if (destroyed) return () => {}
-
-      ensureDomListener(eventType)
-      const unsub = pipeline.addListener(eventType, callback, options ?? {})
-
-      return () => {
-        unsub()
-        removeDomListener(eventType)
-      }
+      return registry.add(eventType, callback, options ?? {})
     },
 
     getLastEvent() {
-      return pipeline.getLastEvent()
+      return lastEvent
     },
 
     destroy(): void {
       if (destroyed) return
       destroyed = true
-
-      pipeline.clear()
-
-      for (const eventType of attachedTypes) {
-        document.removeEventListener(eventType, handler, true)
-      }
-      attachedTypes.clear()
+      registry.clear()
     },
   }
 }

@@ -3,9 +3,6 @@
 // raw prop names (`onClick`, `onClickOnce`, ...); a removed listener stays as a
 // key with an undefined value.
 
-// A click counts as handled by an element with any of these, as in the React adapter.
-const CLICK_RELATED = ['click', 'mousedown', 'mouseup', 'pointerdown', 'pointerup']
-
 // The modifiers that Vue turns into a suffix of the prop name.
 const MODIFIER_SUFFIX = /(?:Once|Passive|Capture)$/
 const MODIFIER_ONLY = /^(?:Once|Passive|Capture)$/
@@ -15,8 +12,7 @@ export function hasVueListener(el: Element, eventType: string): boolean {
   const record = getListenerRecord(el)
   if (record === null) return false
 
-  const events = eventType === 'click' ? CLICK_RELATED : [eventType]
-  return Object.keys(record).some((key) => record[key] != null && events.includes(eventNameOf(key)))
+  return Object.keys(record).some((key) => record[key] != null && eventNameOf(key) === eventType)
 }
 
 function getListenerRecord(el: Element): Record<string, unknown> | null {

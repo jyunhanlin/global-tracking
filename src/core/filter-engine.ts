@@ -35,6 +35,13 @@ const EVENT_CATEGORIES: Readonly<Record<string, EventCategory>> = {
   hashchange: EventCategory.Ambient,
 }
 
+// Event types whose handler also makes an element interactive for the event
+// type of the row (GLOSSARY.md: related event type; ADR-0003). An event type
+// with no row has none. The core asks the adapter about each one, in this order.
+const RELATED_EVENT_TYPES: Readonly<Record<string, readonly string[]>> = {
+  click: ['mousedown', 'mouseup', 'pointerdown', 'pointerup'],
+}
+
 const INTERACTIVE_TAGS = new Set([
   'BUTTON',
   'A',
@@ -124,9 +131,17 @@ function isInteractive(el: Element, eventType: string, adapter: CompleteAdapter)
   const role = el.getAttribute('role')
   if (role !== null && INTERACTIVE_ROLES.has(role)) return true
 
-  // 3. The adapter reports that el itself handles the event. The caller already
-  // walks ancestors, so the adapter must not look above el.
-  return adapter.hasEventHandler(el, eventType)
+  // 3. The adapter reports that el itself handles the event type or one of its
+  // related event types. The caller already walks ancestors, so the adapter
+  // must not look above el.
+  return (
+    adapter.hasEventHandler(el, eventType) ||
+    getRelatedEventTypes(eventType).some((related) => adapter.hasEventHandler(el, related))
+  )
+}
+
+function getRelatedEventTypes(eventType: string): readonly string[] {
+  return RELATED_EVENT_TYPES[eventType] ?? []
 }
 
 function isIgnored(element: Element, ignoreSelectors: readonly string[]): boolean {

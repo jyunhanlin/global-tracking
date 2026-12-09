@@ -11,14 +11,24 @@
  *    target element.
  * 2. `getProps` describes `el` itself.
  * 3. `getComponentName` can look at ancestors.
+ * 4. `hasEventHandler` answers for the event type that the core asks about,
+ *    and for that one only. Do not add related event types yourself: the core
+ *    asks about each of them. So the event type can differ from the type of
+ *    the DOM event that occurred.
  *
  * The core asks `hasEventHandler` only for Pointer events, and only after the
  * tag and ARIA role checks fail. So an adapter can add interactive elements but
- * cannot remove one: use `ignoreSelectors` for that. The core does not catch
- * an error that a method throws.
+ * cannot remove one: use `ignoreSelectors` for that. For a click, the core
+ * asks about `click` first and then about each related event type
+ * (`mousedown`, `mouseup`, `pointerdown`, `pointerup`). It stops at the
+ * first `true`.
+ *
+ * For one track event, the core calls `getComponentName` and then `getProps`
+ * with the same element, in the same task. The core does not catch an error
+ * that a method throws.
  */
 export interface Adapter {
-  /** Rule 3 of "interactive element": the element itself handles this event type. */
+  /** Rule 3 of "interactive element": the element itself handles this event type (adapter rule 4 above). */
   hasEventHandler?(el: Element, eventType: string): boolean
   /** Becomes TrackEvent.componentName. */
   getComponentName?(el: Element): string | null

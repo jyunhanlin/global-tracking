@@ -11,6 +11,17 @@ function handlerAdapter(...withHandler: Element[]): CompleteAdapter {
   }
 }
 
+/** Reports a handler for an element only for the event types listed for it, and records each call. */
+function eventTypeAdapter(answers: ReadonlyMap<Element, readonly string[]>): CompleteAdapter {
+  return {
+    hasEventHandler: vi.fn(
+      (el: Element, eventType: string) => answers.get(el)?.includes(eventType) ?? false,
+    ),
+    getComponentName: () => null,
+    getProps: () => null,
+  }
+}
+
 describe('findTargetElement', () => {
   function find(params: {
     target: Element
@@ -124,6 +135,64 @@ describe('findTargetElement', () => {
       expect(result).toBe(el)
       expect(adapter.hasEventHandler).toHaveBeenCalledWith(el, 'click')
       el.remove()
+    })
+
+    describe('related event types', () => {
+      it('asks about click and then about each related event type of click, in order', () => {
+        const el = document.createElement('div')
+        document.body.appendChild(el)
+        const adapter = eventTypeAdapter(new Map())
+
+        expect(find({ target: el, eventType: 'click', adapter })).toBeNull()
+        expect(vi.mocked(adapter.hasEventHandler).mock.calls.filter(([e]) => e === el)).toEqual([
+          [el, 'click'],
+          [el, 'mousedown'],
+          [el, 'mouseup'],
+          [el, 'pointerdown'],
+          [el, 'pointerup'],
+        ])
+        el.remove()
+      })
+
+      it('returns an element with a handler for a related event type only, and stops asking about it', () => {
+        const el = document.createElement('div')
+        document.body.appendChild(el)
+        const adapter = eventTypeAdapter(new Map([[el, ['mousedown']]]))
+
+        expect(find({ target: el, eventType: 'click', adapter })).toBe(el)
+        expect(adapter.hasEventHandler).toHaveBeenCalledTimes(2)
+        expect(adapter.hasEventHandler).toHaveBeenNthCalledWith(1, el, 'click')
+        expect(adapter.hasEventHandler).toHaveBeenNthCalledWith(2, el, 'mousedown')
+        el.remove()
+      })
+
+      it('returns a child with a mouse-down handler inside a parent with a click handler', () => {
+        const parent = document.createElement('div')
+        const child = document.createElement('div')
+        parent.appendChild(child)
+        document.body.appendChild(parent)
+        const adapter = eventTypeAdapter(
+          new Map([
+            [parent, ['click']],
+            [child, ['mousedown']],
+          ]),
+        )
+
+        expect(find({ target: child, eventType: 'click', adapter })).toBe(child)
+        parent.remove()
+      })
+
+      it.each(['touchstart', 'touchend'])('asks about %s only', (eventType) => {
+        const el = document.createElement('div')
+        document.body.appendChild(el)
+        const adapter = eventTypeAdapter(new Map())
+
+        expect(find({ target: el, eventType, adapter })).toBeNull()
+        expect(vi.mocked(adapter.hasEventHandler).mock.calls.filter(([e]) => e === el)).toEqual([
+          [el, eventType],
+        ])
+        el.remove()
+      })
     })
 
     it('returns the handler owner when the target itself has no handler', () => {

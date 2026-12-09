@@ -224,7 +224,9 @@ An element is **interactive** when:
 
 1. it is a `button`, `a`, `input`, `select`, `textarea`, `summary`, or `details` element, or
 2. it has an interactive ARIA `role` (for example `button`, `link`, `menuitem`, `tab`, `checkbox`), or
-3. with an adapter only: the element itself has a matching framework handler (for a custom adapter: its `hasEventHandler` returns `true`). For `click`, the click handler and the mouse-down, mouse-up, pointer-down and pointer-up handlers count (`onClick`, `onMouseDown`, ... in React; `@click`, `@mousedown`, ... in Vue, with or without `.once`, `.capture` or `.passive`). A handler on an ancestor does not make a child interactive.
+3. with an adapter only: the element itself has a framework handler for the event type or for one of its related event types (for a custom adapter: its `hasEventHandler` returns `true`). A handler on an ancestor does not make a child interactive.
+
+A **related event type** is an event type whose handler also makes an element interactive for another event type. `click` has four: `mousedown`, `mouseup`, `pointerdown` and `pointerup`. `touchstart` and `touchend` have none. This is a rule of the core, and it applies to every adapter, also one that you write. So for a click, the click handler and the mouse-down, mouse-up, pointer-down and pointer-up handlers count (`onClick`, `onMouseDown`, ... in React; `@click`, `@mousedown`, ... in Vue, with or without `.once`, `.capture` or `.passive`).
 
 With the core entry and no adapter, a `<div onClick={...}>` or `<div @click="...">` without a tag or role match is not tracked. Give it `role="button"` or use an adapter.
 
@@ -245,7 +247,7 @@ The React adapter reads the fiber that React puts on each element it renders.
 
 - `componentName`: the nearest function, class or `forwardRef` component above the target element. A `displayName` wins over the function name. An anonymous component is skipped.
 - `targetProps`: the props of the target element's own fiber, with their original types.
-- Interactive element: the element's own props have a handler for the event type. For `click` this is `onClick`, `onMouseDown`, `onMouseUp`, `onPointerDown` or `onPointerUp`. A handler on an ancestor does not count.
+- Interactive element: the element's own props have a handler for the event type or for one of its [related event types](#event-categories). For `click` this is `onClick`, `onMouseDown`, `onMouseUp`, `onPointerDown` or `onPointerUp`. A handler on an ancestor does not count.
 
 Supported: React 16 to 19, `forwardRef`, `memo(forwardRef(...))`, and markup without its own fiber (for example from `dangerouslySetInnerHTML`).
 
@@ -298,15 +300,18 @@ tracker.on('click', (event) => {
 | `getComponentName(el)`           | Becomes `componentName`                                                       |
 | `getProps(el)`                   | Becomes `targetProps`                                                         |
 
-An adapter must follow three rules. The core does not check them.
+An adapter must follow four rules. The core does not check them.
 
 1. `hasEventHandler` describes the element itself. Do not look at ancestors: the core walks them already, so an adapter that looks at them makes the wrong element the target element.
 2. `getProps` describes the element itself.
 3. `getComponentName` can look at ancestors.
+4. `hasEventHandler` answers for the event type that the core asks about, and for that one only. Do not add [related event types](#event-categories) yourself: the core asks about each of them. So `eventType` can differ from the type of the DOM event that occurred.
 
 How the core uses an adapter:
 
 - The core asks `hasEventHandler` only for Pointer events, and only after the tag and ARIA role checks fail. So an adapter can add interactive elements, but it cannot remove one. To exclude an element, use `ignoreSelectors`.
+- For a click, the core asks about `click` first and then about each related event type. It stops at the first `true`.
+- For one track event, the core calls `getComponentName` and then `getProps` with the same element, in the same task. An adapter with a slow lookup can keep the result of the first call for the second.
 - The core does not catch an error that an adapter method throws. The error reaches the console, and no callback runs for that event.
 
 Limit: you cannot combine a custom adapter with the React or Vue adapter. The `init` of `global-tracking/react` and `global-tracking/vue` takes no adapter.

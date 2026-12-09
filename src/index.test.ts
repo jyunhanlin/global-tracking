@@ -136,6 +136,35 @@ describe('core entry with a custom adapter', () => {
     expect(onClick.mock.calls[0][0].componentName).toBe('save')
   })
 
+  it('tracks a click on an element that an exact-event-type adapter marks for mousedown, not keydown', () => {
+    render('<div id="down" data-on="mousedown">Down</div><div id="key" data-on="keydown">Key</div>')
+    const onClick = track('click', {
+      hasEventHandler: (el, eventType) => el.getAttribute('data-on') === eventType,
+    })
+
+    dispatch('#down', new MouseEvent('click', { bubbles: true }))
+    dispatch('#key', new MouseEvent('click', { bubbles: true }))
+
+    expect(onClick).toHaveBeenCalledOnce()
+    expect(onClick.mock.calls[0][0].targetElement).toBe(document.querySelector('#down'))
+  })
+
+  it('still tracks a click with an adapter that adds the related event types itself, as for 0.6.0', () => {
+    const clickAndRelatedTypes = ['click', 'mousedown', 'mouseup', 'pointerdown', 'pointerup']
+    render('<div id="down" data-on="mousedown">Down</div>')
+    const onClick = track('click', {
+      hasEventHandler: (el, eventType) => {
+        const events = eventType === 'click' ? clickAndRelatedTypes : [eventType]
+        return events.includes(el.getAttribute('data-on') ?? '')
+      },
+    })
+
+    dispatch('#down', new MouseEvent('click', { bubbles: true }))
+
+    expect(onClick).toHaveBeenCalledOnce()
+    expect(onClick.mock.calls[0][0].targetElement).toBe(document.querySelector('#down'))
+  })
+
   it('still tracks a native <button> when hasEventHandler returns false', () => {
     render('<button id="btn">Save</button>')
     const onClick = track('click', { hasEventHandler: () => false })

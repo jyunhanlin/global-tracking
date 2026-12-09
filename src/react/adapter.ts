@@ -1,6 +1,6 @@
 import type { CompleteAdapter } from '../core/adapter'
 import { createFiberLookup, findComponentName, getFiberProps } from './fiber'
-import { getHandlersForEvent } from './handlers'
+import { getHandlerForEvent } from './handlers'
 
 export function createReactAdapter(): CompleteAdapter {
   const fibers = createFiberLookup()
@@ -9,14 +9,13 @@ export function createReactAdapter(): CompleteAdapter {
     // Must use el's own fiber: the filter engine already walks ancestors, and a
     // nearest-fiber lookup would attribute an ancestor's handler to a non-React child.
     hasEventHandler(el, eventType) {
-      const handlers = getHandlersForEvent(eventType)
-      if (handlers.length === 0) return false
+      const handler = getHandlerForEvent(eventType)
+      if (handler === null) return false
 
       const fiber = fibers.own(el)
       if (fiber === null) return false
 
-      const props = getFiberProps(fiber)
-      return handlers.some((handler) => typeof props[handler] === 'function')
+      return typeof getFiberProps(fiber)[handler] === 'function'
     },
 
     // Context lookup: markup without its own fiber (e.g. from dangerouslySetInnerHTML)

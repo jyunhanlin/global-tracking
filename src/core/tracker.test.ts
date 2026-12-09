@@ -515,7 +515,7 @@ describe('listener lifecycle and scheduling', () => {
 
     it('selector: an invalid one does not throw and does not call the callback', () => {
       const cb = vi.fn()
-      start().on('click', cb, { selector: '[invalid' })
+      start().on('click', cb, { selector: '!!!' })
 
       expect(() => button.click()).not.toThrow()
       expect(cb).not.toHaveBeenCalled()

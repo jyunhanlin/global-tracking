@@ -516,7 +516,7 @@ describe('listener lifecycle and scheduling', () => {
     it('selector: an invalid one does not call the callback and does not stop other listeners', () => {
       const cb = vi.fn()
       const other = vi.fn()
-      const tracker = start()
+      start()
       tracker.on('click', cb, { selector: '!!!' })
       // Registered after the invalid one: an error from the selector check
       // would end the dispatch before this listener runs.

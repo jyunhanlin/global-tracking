@@ -16,6 +16,10 @@ _Avoid_: plugin, integration, binding, introspector
 One reported user interaction: the DOM event, its target element, and what the adapter knows about that element.
 _Avoid_: tracking event, interaction
 
+**Last event**:
+The most recent track event that a tracker made, whether or not a callback received it. A tracker that was destroyed has none.
+_Avoid_: last interaction, latest event, previous event
+
 **Target element**:
 The element a track event describes. It can differ from the element where the DOM event happened.
 _Avoid_: trackable element, source element

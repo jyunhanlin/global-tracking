@@ -513,12 +513,18 @@ describe('listener lifecycle and scheduling', () => {
       expect(cb.mock.calls[0][0].targetElement).toBe(navLink)
     })
 
-    it('selector: an invalid one does not throw and does not call the callback', () => {
+    it('selector: an invalid one does not call the callback and does not stop other listeners', () => {
       const cb = vi.fn()
-      start().on('click', cb, { selector: '!!!' })
+      const other = vi.fn()
+      const tracker = start()
+      tracker.on('click', cb, { selector: '!!!' })
+      // Registered after the invalid one: an error from the selector check
+      // would end the dispatch before this listener runs.
+      tracker.on('click', other)
 
       expect(() => button.click()).not.toThrow()
       expect(cb).not.toHaveBeenCalled()
+      expect(other).toHaveBeenCalledOnce()
     })
   })
 

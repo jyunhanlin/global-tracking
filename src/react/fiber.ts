@@ -3,52 +3,59 @@
 const FIBER_PREFIXES = ['__reactFiber$', '__reactInternalInstance$'] as const
 const MAX_PARENT_DEPTH = 10
 
-let cachedKey: string | null = null
-
-/**
- * Returns the fiber of `element` or of its nearest ancestor that has one.
- * Use for context lookup (which component rendered this area).
- */
-export function resolveNearestFiber(element: Element): object | null {
-  let current: Element | null = element
-  let depth = 0
-
-  while (current !== null && depth <= MAX_PARENT_DEPTH) {
-    const fiber = getOwnFiber(current)
-    if (fiber !== null) {
-      return fiber
-    }
-    current = current.parentElement
-    depth++
-  }
-
-  return null
+export interface FiberLookup {
+  /**
+   * Returns the fiber attached to `element` itself, or null. Never walks up.
+   * Use when the answer must describe this exact element (e.g. "does it have onClick?").
+   */
+  own(element: Element): object | null
+  /**
+   * Returns the fiber of `element` or of its nearest ancestor that has one.
+   * Use for context lookup (which component rendered this area).
+   */
+  nearest(element: Element): object | null
 }
 
-/**
- * Returns the fiber attached to `element` itself, or null. Never walks up.
- * Use when the answer must describe this exact element (e.g. "does it have onClick?").
- */
-export function getOwnFiber(element: Element): object | null {
-  if (cachedKey !== null) {
-    const fiber = (element as any)[cachedKey]
-    if (fiber != null) return fiber as object
-  }
+/** Creates a lookup with its own cache of the fiber property name. */
+export function createFiberLookup(): FiberLookup {
+  // React adds a random suffix to the property name, one per copy of React.
+  // The cache holds the last name found; on a miss, the scan below finds the
+  // name of another copy.
+  let cachedKey: string | null = null
 
-  for (const key of Object.keys(element)) {
-    for (const prefix of FIBER_PREFIXES) {
-      if (key.startsWith(prefix)) {
-        cachedKey = key
-        return (element as any)[key] as object
+  function own(element: Element): object | null {
+    if (cachedKey !== null) {
+      const fiber = (element as any)[cachedKey]
+      if (fiber != null) return fiber as object
+    }
+
+    for (const key of Object.keys(element)) {
+      for (const prefix of FIBER_PREFIXES) {
+        if (key.startsWith(prefix)) {
+          cachedKey = key
+          return (element as any)[key] as object
+        }
       }
     }
+
+    return null
   }
 
-  return null
-}
+  function nearest(element: Element): object | null {
+    let current: Element | null = element
+    let depth = 0
 
-export function resetFiberKeyCache(): void {
-  cachedKey = null
+    while (current !== null && depth <= MAX_PARENT_DEPTH) {
+      const fiber = own(current)
+      if (fiber !== null) return fiber
+      current = current.parentElement
+      depth++
+    }
+
+    return null
+  }
+
+  return { own, nearest }
 }
 
 // === Extractor: raw fiber node → component name / props ===

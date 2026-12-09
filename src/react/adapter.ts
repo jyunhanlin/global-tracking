@@ -1,31 +1,35 @@
 import type { CompleteAdapter } from '../core/adapter'
-import { findComponentName, getFiberProps, getOwnFiber, resolveNearestFiber } from './fiber'
+import { createFiberLookup, findComponentName, getFiberProps } from './fiber'
 import { getHandlersForEvent } from './handlers'
 
-export const reactAdapter: CompleteAdapter = {
-  // Must use el's own fiber: the filter engine already walks ancestors, and a
-  // nearest-fiber lookup would attribute an ancestor's handler to a non-React child.
-  hasEventHandler(el, eventType) {
-    const handlers = getHandlersForEvent(eventType)
-    if (handlers.length === 0) return false
+export function createReactAdapter(): CompleteAdapter {
+  const fibers = createFiberLookup()
 
-    const fiber = getOwnFiber(el)
-    if (fiber === null) return false
+  return {
+    // Must use el's own fiber: the filter engine already walks ancestors, and a
+    // nearest-fiber lookup would attribute an ancestor's handler to a non-React child.
+    hasEventHandler(el, eventType) {
+      const handlers = getHandlersForEvent(eventType)
+      if (handlers.length === 0) return false
 
-    const props = getFiberProps(fiber)
-    return handlers.some((handler) => typeof props[handler] === 'function')
-  },
+      const fiber = fibers.own(el)
+      if (fiber === null) return false
 
-  // Context lookup: markup without its own fiber (e.g. from dangerouslySetInnerHTML)
-  // still belongs to the component that rendered its nearest React ancestor.
-  getComponentName(el) {
-    const fiber = resolveNearestFiber(el)
-    return fiber === null ? null : findComponentName(fiber)
-  },
+      const props = getFiberProps(fiber)
+      return handlers.some((handler) => typeof props[handler] === 'function')
+    },
 
-  // Own fiber only: targetProps must describe targetElement itself, never an ancestor.
-  getProps(el) {
-    const fiber = getOwnFiber(el)
-    return fiber === null ? null : getFiberProps(fiber)
-  },
+    // Context lookup: markup without its own fiber (e.g. from dangerouslySetInnerHTML)
+    // still belongs to the component that rendered its nearest React ancestor.
+    getComponentName(el) {
+      const fiber = fibers.nearest(el)
+      return fiber === null ? null : findComponentName(fiber)
+    },
+
+    // Own fiber only: targetProps must describe targetElement itself, never an ancestor.
+    getProps(el) {
+      const fiber = fibers.own(el)
+      return fiber === null ? null : getFiberProps(fiber)
+    },
+  }
 }

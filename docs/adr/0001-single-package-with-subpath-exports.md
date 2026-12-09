@@ -12,5 +12,6 @@
 
 - The adapter interface is internal and not exported. Expect it to change when the Vue adapter is written; decide then whether to export it.
 - Update: the Vue adapter did not change the interface. #8 exports it through the core entry's `init(config?, adapter?)`.
+- Update: ADR-0003 keeps the type of the adapter interface and moves the related event types into the core.
 - `react` and `react-dom` are optional peer dependencies, so a core-only install does not pull in React.
 - The `react-global-tracking` package and repository name are retired.

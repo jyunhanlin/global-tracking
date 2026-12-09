@@ -33,5 +33,9 @@ The group an event type belongs to: Pointer, Form or Ambient. The category decid
 _Avoid_: event kind, event group
 
 **Interactive element**:
-An element a user is meant to act on: a native control, an element with an interactive ARIA role, or an element the adapter reports as handling the event.
+An element a user is meant to act on: a native control, an element with an interactive ARIA role, or an element the adapter reports as handling the event type or one of its related event types.
 _Avoid_: clickable element, trackable element
+
+**Related event type**:
+An event type whose handler also makes an element interactive for another event type. Click has four: mouse-down, mouse-up, pointer-down and pointer-up.
+_Avoid_: click-related event, alias, companion event

@@ -1,5 +1,28 @@
 # global-tracking
 
+## 0.7.0
+
+### Minor Changes
+
+- eda9a46: The core now asks an adapter about each related event type of a click. For a click on an element with no interactive tag or role, `hasEventHandler` is called with `click` and then with `mousedown`, `mouseup`, `pointerdown` and `pointerup`, and the core stops at the first `true`. The type of `Adapter` is the same.
+
+  - An adapter that answers for the exact event type now makes more elements interactive: those with only a mouse-down, mouse-up, pointer-down or pointer-up handler. Expect more click events in your data.
+  - An adapter that adds these event types itself still works. You can drop that code.
+  - An adapter that ignores the event type, and the React and Vue adapters, track the same elements as before.
+
+- d30c5c6: The rules for the last event, callback errors and scheduling values are now settled and written in the README. Changes you can see:
+
+  - Inside a callback with no scheduling, `getLastEvent()` now returns the current event, not the one before it.
+  - After `destroy()`, `getLastEvent()` returns `null`.
+  - A callback that throws no longer stops the other listeners. The error is reported with `reportError`.
+  - A `once` listener that throws is removed.
+  - A listener that is removed during a dispatch no longer gets that event.
+  - `Infinity` for `debounce`, `throttle` or `idle` now turns the option off.
+
+### Patch Changes
+
+- c54bd68: A `once` listener now removes its DOM listener from `document` after it fires, when no other callback for that event type remains. Before, the tracker kept the listener: it still found the target element, asked the adapter, and changed `getLastEvent()` on each later event of that type. Now a `once` listener that fired leaves the same state as an unsubscribe.
+
 ## 0.6.0
 
 ### Minor Changes

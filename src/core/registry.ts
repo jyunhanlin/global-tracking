@@ -25,6 +25,20 @@ export interface EventTypeHooks {
   onEventTypeRemoved(eventType: string): void
 }
 
+/**
+ * Sends an error to the console and `window.onerror` without stopping the
+ * caller. Where there is no reportError, a throw from a timer does the same.
+ */
+function reportCallbackError(error: unknown): void {
+  if (typeof reportError === 'function') {
+    reportError(error)
+  } else {
+    setTimeout(() => {
+      throw error
+    })
+  }
+}
+
 export function createRegistry(
   globalScheduling: SchedulingOptions,
   hooks: EventTypeHooks,
@@ -72,8 +86,11 @@ export function createRegistry(
     invoke(event: TrackEvent): void {
       // Iterates the array as it was when the event arrived: a callback that
       // removes an entry (once) replaces `entries` and does not stop the loop.
+      // A listener added during the dispatch is not in it.
       for (const entry of entries) {
         if (entry.eventType !== event.nativeEvent.type) continue
+        // Removed by an earlier callback (unsubscribe or destroy()).
+        if (!entries.includes(entry)) continue
 
         if (entry.options.selector != null) {
           if (!safeMatches(event.targetElement, entry.options.selector)) {
@@ -81,7 +98,13 @@ export function createRegistry(
           }
         }
 
-        entry.wrappedCallback(event)
+        // Each callback is on its own: an error from one does not stop the
+        // others. Only callbacks are caught here; an adapter error is not.
+        try {
+          entry.wrappedCallback(event)
+        } catch (error) {
+          reportCallbackError(error)
+        }
       }
     },
 

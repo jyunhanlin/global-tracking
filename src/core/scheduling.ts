@@ -8,7 +8,8 @@ export type CancellableCallback = TrackCallback & { cancel(): void }
  *
  * - A listener that sets any of debounce, throttle or idle ignores the global
  *   ones as a group.
- * - 0 opts out of that option.
+ * - An option is on only when its value is a finite number greater than 0.
+ *   So 0, a negative number, NaN and Infinity turn it off.
  * - Priority: debounce > throttle > idle.
  * - once wraps innermost: it counts a call when the callback runs, not when it
  *   is scheduled, and then calls onOnceRan.
@@ -33,7 +34,7 @@ export function scheduleCallback(
 }
 
 function isEnabled(ms: number | undefined): ms is number {
-  return ms != null && ms > 0
+  return typeof ms === 'number' && Number.isFinite(ms) && ms > 0
 }
 
 function once(callback: TrackCallback, onRan: () => void): TrackCallback {
@@ -41,8 +42,12 @@ function once(callback: TrackCallback, onRan: () => void): TrackCallback {
   return (event) => {
     if (called) return
     called = true
-    callback(event)
-    onRan()
+    // finally: a callback that throws counts as called and is removed too.
+    try {
+      callback(event)
+    } finally {
+      onRan()
+    }
   }
 }
 

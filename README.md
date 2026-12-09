@@ -108,6 +108,8 @@ const tracker = init({
 
 `debounce`, `throttle`, and `idle` are mutually exclusive — priority: `debounce` > `throttle` > `idle`.
 
+An option is on only when its value is a finite number greater than 0. `0`, a negative number, `NaN` and `Infinity` turn that option off. When more than one option is on, the priority decides: `{ debounce: 0, throttle: 200 }` throttles.
+
 ### `tracker.on(eventType, callback, options?): unsubscribe`
 
 Register a listener for a DOM event type. Returns an unsubscribe function.
@@ -135,7 +137,15 @@ tracker.on('click', handler, { selector: 'nav a' })
 
 `debounce`, `throttle`, and `idle` are mutually exclusive (priority: `debounce` > `throttle` > `idle`). When a listener sets any of these, it overrides the global scheduling config entirely. Use `{ debounce: 0 }`, `{ throttle: 0 }`, or `{ idle: 0 }` to explicitly opt out of a global default.
 
+An option is on only when its value is a finite number greater than 0. `0`, a negative number, `NaN` and `Infinity` turn that option off. When more than one option is on, the priority decides: `{ debounce: 0, throttle: 200 }` throttles.
+
 Multiple listeners can be registered for the same event type — each fires independently, similar to `addEventListener`.
+
+A callback that throws does not stop the other listeners. The tracker reports the error with `reportError`, so it reaches the console and `window.onerror`. In a browser with no `reportError`, the tracker throws the error again from a `setTimeout`. An error from an adapter method follows a different rule: see [Custom adapter](#custom-adapter).
+
+A `once` listener that throws counts as called, and the tracker removes it.
+
+A listener that is removed while an event is dispatched does not get that event. A listener that is added during a dispatch does not get it either.
 
 ### Global Scheduling
 
@@ -157,7 +167,14 @@ tracker.on('click', importantCb, { idle: 0 }) // sync execution
 
 ### `tracker.getLastEvent(): TrackEvent | null`
 
-Returns the most recent tracked event, or `null` if none. Useful with `visibilitychange` or `beforeunload` to capture the last interaction before the user leaves:
+Returns the last event: the most recent track event that the tracker made, or `null` when there is none.
+
+- The tracker makes a track event only for an event type that has a listener.
+- A listener's `selector` does not change the last event.
+- Inside a callback, `getLastEvent()` is the event that the callback got, or a newer one.
+- After `destroy()`, it returns `null`.
+
+Useful with `visibilitychange` or `beforeunload` to capture the last event before the user leaves:
 
 ```ts
 document.addEventListener('visibilitychange', () => {
@@ -178,7 +195,7 @@ document.addEventListener('visibilitychange', () => {
 
 ### `tracker.destroy()`
 
-Removes all listeners and DOM event bindings. The tracker instance is inert after this call.
+Removes all listeners and DOM event bindings. The tracker instance is inert after this call, and `getLastEvent()` returns `null`.
 
 ## TrackEvent
 

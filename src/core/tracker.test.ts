@@ -1,4 +1,13 @@
-import { describe, it, expect, vi, beforeEach, afterEach, type MockInstance } from 'vitest'
+import {
+  describe,
+  it,
+  expect,
+  vi,
+  beforeEach,
+  afterEach,
+  onTestFinished,
+  type MockInstance,
+} from 'vitest'
 import { createTracker } from './tracker'
 import type { Adapter } from './adapter'
 import type { Tracker, TrackerConfig, TrackEvent } from './types'
@@ -528,6 +537,220 @@ describe('listener lifecycle and scheduling', () => {
     })
   })
 
+  describe('last event', () => {
+    it('inside a callback with no scheduling, is the event that the callback got', () => {
+      const seen: (TrackEvent | null)[] = []
+      const received: TrackEvent[] = []
+      start().on('click', (event) => {
+        received.push(event)
+        seen.push(tracker.getLastEvent())
+      })
+
+      button.click()
+      button.click()
+
+      expect(seen).toHaveLength(2)
+      seen.forEach((event, i) => expect(event).toBe(received[i]))
+    })
+
+    it('inside a debounced callback, is the event that the callback got', () => {
+      let seen: TrackEvent | null = null
+      let received: TrackEvent | null = null
+      start().on(
+        'click',
+        (event) => {
+          received = event
+          seen = tracker.getLastEvent()
+        },
+        { debounce: 100 },
+      )
+
+      button.click()
+      vi.advanceTimersByTime(100)
+
+      expect(received).not.toBeNull()
+      expect(seen).toBe(received)
+    })
+
+    it('is a click that the selector of the only listener does not match', () => {
+      const cb = vi.fn()
+      start().on('click', cb, { selector: '.buy' })
+
+      button.click()
+
+      expect(cb).not.toHaveBeenCalled()
+      expect(tracker.getLastEvent()?.targetElement).toBe(button)
+    })
+
+    it('does not change for an event of a type with no listener', () => {
+      const input = document.createElement('input')
+      document.body.appendChild(input)
+      start().on('click', vi.fn())
+
+      button.click()
+      const lastEvent = tracker.getLastEvent()
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+
+      expect(lastEvent).not.toBeNull()
+      expect(tracker.getLastEvent()).toBe(lastEvent)
+    })
+
+    it('is null after destroy()', () => {
+      start().on('click', vi.fn())
+      button.click()
+      expect(tracker.getLastEvent()).not.toBeNull()
+
+      tracker.destroy()
+
+      expect(tracker.getLastEvent()).toBeNull()
+    })
+
+    it('is null after a callback calls destroy()', () => {
+      start().on('click', () => tracker.destroy())
+
+      button.click()
+
+      expect(tracker.getLastEvent()).toBeNull()
+    })
+  })
+
+  describe('dispatch', () => {
+    // jsdom's reportError fires an error event on window at once. preventDefault
+    // keeps the error out of the console, so the run has no unhandled error.
+    function captureReportedErrors(): unknown[] {
+      const errors: unknown[] = []
+      const onError = (event: ErrorEvent): void => {
+        event.preventDefault()
+        errors.push(event.error)
+      }
+      window.addEventListener('error', onError)
+      onTestFinished(() => window.removeEventListener('error', onError))
+      return errors
+    }
+
+    function throwing(error: Error): () => never {
+      return () => {
+        throw error
+      }
+    }
+
+    it('a callback that throws does not stop the other listeners', () => {
+      const errors = captureReportedErrors()
+      const error = new Error('boom')
+      const earlier = vi.fn()
+      const later = vi.fn()
+      start().on('click', earlier)
+      tracker.on('click', throwing(error))
+      tracker.on('click', later)
+
+      button.click()
+
+      expect(earlier).toHaveBeenCalledOnce()
+      expect(later).toHaveBeenCalledOnce()
+      expect(tracker.getLastEvent()).toBe(later.mock.calls[0][0])
+      expect(errors).toEqual([error])
+    })
+
+    it('reports each error, in order', () => {
+      const errors = captureReportedErrors()
+      const first = new Error('first')
+      const second = new Error('second')
+      start().on('click', throwing(first))
+      tracker.on('click', throwing(second))
+
+      button.click()
+
+      expect(errors).toHaveLength(2)
+      expect(errors[0]).toBe(first)
+      expect(errors[1]).toBe(second)
+    })
+
+    it('with no reportError: throws the error again from a setTimeout', () => {
+      vi.stubGlobal('reportError', undefined)
+      onTestFinished(() => {
+        vi.unstubAllGlobals()
+      })
+      const error = new Error('boom')
+      const later = vi.fn()
+      start().on('click', throwing(error))
+      tracker.on('click', later)
+
+      button.click()
+
+      expect(later).toHaveBeenCalledOnce()
+      expect(() => vi.runAllTimers()).toThrow(error)
+    })
+
+    it('a once callback that throws is removed', () => {
+      const errors = captureReportedErrors()
+      const error = new Error('boom')
+      const getComponentName = vi.fn(() => 'Card')
+      const cb = vi.fn(throwing(error))
+      start(undefined, { getComponentName }).on('click', cb, { once: true })
+
+      button.click()
+      expect(errors).toEqual([error])
+      expect(domCalls(removeSpy)).toBe(1)
+
+      getComponentName.mockClear()
+      button.click()
+
+      expect(cb).toHaveBeenCalledOnce()
+      expect(getComponentName).not.toHaveBeenCalled()
+    })
+
+    // A callback that runs from a timer throws there, and the browser reports it.
+    it('a once callback with debounce that throws is removed after the timer ran', () => {
+      const error = new Error('boom')
+      const getComponentName = vi.fn(() => 'Card')
+      const cb = vi.fn(throwing(error))
+      start(undefined, { getComponentName }).on('click', cb, { once: true, debounce: 200 })
+
+      button.click()
+      expect(() => vi.advanceTimersByTime(200)).toThrow(error)
+      expect(domCalls(removeSpy)).toBe(1)
+
+      getComponentName.mockClear()
+      button.click()
+      vi.advanceTimersByTime(200)
+
+      expect(cb).toHaveBeenCalledOnce()
+      expect(getComponentName).not.toHaveBeenCalled()
+    })
+
+    it('a listener that an earlier callback unsubscribes does not get the event', () => {
+      const later = vi.fn()
+      let unsubscribeLater = (): void => {}
+      start().on('click', () => unsubscribeLater())
+      unsubscribeLater = tracker.on('click', later)
+
+      button.click()
+
+      expect(later).not.toHaveBeenCalled()
+    })
+
+    it('after a callback calls destroy(), no later listener gets the event', () => {
+      const later = vi.fn()
+      start().on('click', () => tracker.destroy())
+      tracker.on('click', later)
+
+      button.click()
+
+      expect(later).not.toHaveBeenCalled()
+    })
+
+    it('a listener that a callback adds does not get the event', () => {
+      const added = vi.fn()
+      start().on('click', () => tracker.on('click', added), { once: true })
+
+      button.click()
+      expect(added).not.toHaveBeenCalled()
+
+      button.click()
+      expect(added).toHaveBeenCalledOnce()
+    })
+  })
+
   describe('listener scheduling', () => {
     it('debounce calls the callback once after the last event', () => {
       const cb = vi.fn()
@@ -587,10 +810,37 @@ describe('listener lifecycle and scheduling', () => {
       expect(cb).toHaveBeenCalledOnce()
     })
 
-    it('0 opts out of the global scheduling', () => {
-      const cb = vi.fn()
-      start({ debounce: 200 }).on('click', cb, { debounce: 0 })
+    // An option is on only when its value is a finite number greater than 0.
+    describe.each([0, -1, NaN, Infinity])('a value of %s turns the option off', (value) => {
+      it('in the config: the callback runs at once', () => {
+        const cb = vi.fn()
+        start({ debounce: value }).on('click', cb)
 
+        button.click()
+
+        expect(cb).toHaveBeenCalledOnce()
+      })
+
+      it('on a listener: it replaces the global scheduling, and the callback runs at once', () => {
+        const cb = vi.fn()
+        start({ debounce: 200 }).on('click', cb, { debounce: value })
+
+        button.click()
+
+        expect(cb).toHaveBeenCalledOnce()
+      })
+    })
+
+    // Throttle runs the first event at once and holds the second one until the
+    // interval ends. With no scheduling, both would run at once.
+    it.each([
+      ['on a listener', undefined, { debounce: 0, throttle: 200 }],
+      ['in the config', { debounce: 0, throttle: 200 }, undefined],
+    ])('{ debounce: 0, throttle: 200 } %s throttles', (_, config, options) => {
+      const cb = vi.fn()
+      start(config).on('click', cb, options)
+
+      button.click()
       button.click()
 
       expect(cb).toHaveBeenCalledOnce()

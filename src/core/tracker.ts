@@ -45,8 +45,10 @@ export function createTracker(config?: TrackerConfig, adapter: Adapter = noAdapt
     const trackEvent = toTrackEvent(domEvent)
     if (trackEvent === null) return
 
-    registry.invoke(trackEvent)
+    // Set before the callbacks run: inside a callback, the last event is the
+    // event that the callback got, or a newer one.
     lastEvent = trackEvent
+    registry.invoke(trackEvent)
     if (debug) {
       console.debug('[global-tracking]', trackEvent)
     }
@@ -75,6 +77,7 @@ export function createTracker(config?: TrackerConfig, adapter: Adapter = noAdapt
     destroy(): void {
       if (destroyed) return
       destroyed = true
+      lastEvent = null
       registry.clear()
     },
   }

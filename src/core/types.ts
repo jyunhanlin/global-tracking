@@ -1,8 +1,10 @@
 // === Public Types ===
 
 /**
- * Scheduling for listener callbacks. Set at most one; if several are set,
- * priority is debounce > throttle > idle. Values are milliseconds.
+ * Scheduling for listener callbacks. Values are milliseconds. An option is on
+ * only when its value is a finite number greater than 0: 0, a negative number,
+ * NaN and Infinity turn it off. When more than one option is on, priority is
+ * debounce > throttle > idle.
  */
 export interface SchedulingOptions {
   readonly debounce?: number

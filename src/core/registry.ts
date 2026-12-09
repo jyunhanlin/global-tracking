@@ -1,12 +1,10 @@
 import type { TrackEvent, TrackCallback, ListenerOptions, SchedulingOptions } from './types'
-import { debounce } from './utils/debounce'
-import { throttle } from './utils/throttle'
-import { idle } from './utils/idle'
+import { type CancellableCallback, scheduleCallback } from './scheduling'
 import { safeMatches } from './utils/safe-selector'
 
 interface RegistryEntry {
   readonly eventType: string
-  readonly wrappedCallback: TrackCallback & { cancel?: () => void }
+  readonly wrappedCallback: CancellableCallback
   readonly options: ListenerOptions
   readonly unsubscribe: () => void
 }
@@ -43,7 +41,7 @@ export function createRegistry(
     options: ListenerOptions,
   ): RegistryEntry {
     let unsubscribeFn: (() => void) | null = null
-    const wrappedCallback = wrapCallback(callback, options, globalScheduling, () =>
+    const wrappedCallback = scheduleCallback(callback, options, globalScheduling, () =>
       unsubscribeFn?.(),
     )
     const entry: RegistryEntry = {
@@ -53,7 +51,7 @@ export function createRegistry(
       unsubscribe: () => {
         // A once listener already removed itself; a later call does nothing.
         if (!entries.includes(entry)) return
-        wrappedCallback.cancel?.()
+        wrappedCallback.cancel()
         entries = entries.filter((e) => e !== entry)
         if (!hasCallbacks(eventType)) hooks.onEventTypeRemoved(eventType)
       },
@@ -90,46 +88,10 @@ export function createRegistry(
     clear(): void {
       const eventTypes = new Set(entries.map((e) => e.eventType))
       for (const entry of entries) {
-        entry.wrappedCallback.cancel?.()
+        entry.wrappedCallback.cancel()
       }
       entries = []
       for (const eventType of eventTypes) hooks.onEventTypeRemoved(eventType)
     },
   }
-}
-
-function wrapCallback(
-  callback: TrackCallback,
-  options: ListenerOptions,
-  globalScheduling: SchedulingOptions,
-  onceUnsubscribe: () => void,
-): TrackCallback & { cancel?: () => void } {
-  // once wraps innermost — fires when the actual callback executes, not when scheduled
-  let cb = callback
-  if (options.once === true) {
-    let called = false
-    cb = (event: TrackEvent) => {
-      if (called) return
-      called = true
-      callback(event)
-      onceUnsubscribe()
-    }
-  }
-
-  const scheduling =
-    options.debounce != null || options.throttle != null || options.idle != null
-      ? options
-      : globalScheduling
-
-  // Priority: debounce > throttle > idle
-  if (scheduling.debounce != null && scheduling.debounce > 0) {
-    return debounce(cb, scheduling.debounce)
-  }
-  if (scheduling.throttle != null && scheduling.throttle > 0) {
-    return throttle(cb, scheduling.throttle)
-  }
-  if (scheduling.idle != null && scheduling.idle > 0) {
-    return idle(cb, scheduling.idle)
-  }
-  return cb
 }

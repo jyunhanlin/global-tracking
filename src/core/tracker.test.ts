@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach, type MockInstance } from 'vitest'
 import { createTracker } from './tracker'
 import type { Adapter } from './adapter'
-import type { Tracker, TrackerConfig } from './types'
+import type { Tracker, TrackerConfig, TrackEvent } from './types'
 
 describe('createTracker', () => {
   it('creates a tracker with default config', () => {
@@ -599,6 +599,171 @@ describe('listener lifecycle and scheduling', () => {
 
       vi.advanceTimersByTime(200)
       expect(cb).toHaveBeenCalledOnce()
+    })
+
+    describe('which track event a scheduled callback gets', () => {
+      // Each dispatch gets its own native event, so a call shows which event it carries.
+      function click(el: Element = button): MouseEvent {
+        const event = new MouseEvent('click', { bubbles: true })
+        el.dispatchEvent(event)
+        return event
+      }
+
+      // toEqual would pass for any two clicks: jsdom events have no own fields to compare.
+      function expectEvents(cb: ReturnType<typeof vi.fn>, expected: Event[]): void {
+        const received = cb.mock.calls.map(([event]) => (event as TrackEvent).nativeEvent)
+        expect(received).toHaveLength(expected.length)
+        received.forEach((event, i) => expect(event).toBe(expected[i]))
+      }
+
+      it('debounce: the callback gets the track event of the last event', () => {
+        const cb = vi.fn()
+        start().on('click', cb, { debounce: 100 })
+
+        click()
+        click()
+        const last = click()
+        vi.advanceTimersByTime(100)
+
+        expectEvents(cb, [last])
+      })
+
+      it('throttle: the first event at once, the last event of the interval at its end', () => {
+        const cb = vi.fn()
+        start().on('click', cb, { throttle: 100 })
+
+        const first = click()
+        expectEvents(cb, [first])
+
+        vi.advanceTimersByTime(50)
+        click()
+        const lastInInterval = click()
+        expectEvents(cb, [first])
+
+        vi.advanceTimersByTime(50)
+        expectEvents(cb, [first, lastInInterval])
+
+        vi.advanceTimersByTime(100)
+        const afterInterval = click()
+        expectEvents(cb, [first, lastInInterval, afterInterval])
+      })
+
+      it('idle: each event gives its own call, in order', () => {
+        const cb = vi.fn()
+        start().on('click', cb, { idle: 1000 })
+
+        const first = click()
+        const second = click()
+        vi.advanceTimersByTime(1000)
+
+        expectEvents(cb, [first, second])
+      })
+    })
+
+    // Debounce holds both events; throttle runs the first and holds the second.
+    it.each([
+      ['debounce', { debounce: 100 }, 0],
+      ['throttle', { throttle: 100 }, 1],
+    ])('unsubscribe cancels a pending %s call', (_, scheduling, callsBeforeUnsubscribe) => {
+      const cb = vi.fn()
+      const unsub = start().on('click', cb, scheduling)
+
+      button.click()
+      button.click()
+      expect(cb).toHaveBeenCalledTimes(callsBeforeUnsubscribe)
+      unsub()
+      vi.advanceTimersByTime(1000)
+
+      expect(cb).toHaveBeenCalledTimes(callsBeforeUnsubscribe)
+    })
+
+    it('destroy() cancels every pending call', () => {
+      const debounced = vi.fn()
+      const throttled = vi.fn()
+      const idled = vi.fn()
+      start().on('click', debounced, { debounce: 100 })
+      tracker.on('click', throttled, { throttle: 100 })
+      tracker.on('click', idled, { idle: 100 })
+
+      button.click()
+      button.click()
+      tracker.destroy()
+      vi.advanceTimersByTime(1000)
+
+      expect(debounced).not.toHaveBeenCalled()
+      // The first throttle call runs at once; the second one was pending.
+      expect(throttled).toHaveBeenCalledOnce()
+      expect(idled).not.toHaveBeenCalled()
+    })
+
+    it('listener priority is debounce > throttle > idle', () => {
+      const all = vi.fn()
+      const throttleAndIdle = vi.fn()
+      start().on('click', all, { debounce: 200, throttle: 100, idle: 1000 })
+      tracker.on('click', throttleAndIdle, { throttle: 100, idle: 1000 })
+
+      button.click()
+      expect(all).not.toHaveBeenCalled()
+      expect(throttleAndIdle).toHaveBeenCalledOnce()
+
+      vi.advanceTimersByTime(200)
+      expect(all).toHaveBeenCalledOnce()
+    })
+
+    // jsdom has no requestIdleCallback. The stubs stand for the browser
+    // functions, so the path a browser takes runs here too.
+    describe('with requestIdleCallback', () => {
+      let idleCallbacks: Map<number, IdleRequestCallback>
+      let requestIdle: ReturnType<typeof vi.fn>
+      let cancelIdle: ReturnType<typeof vi.fn>
+
+      beforeEach(() => {
+        idleCallbacks = new Map()
+        let nextId = 1
+        requestIdle = vi.fn((cb: IdleRequestCallback) => {
+          const id = nextId++
+          idleCallbacks.set(id, cb)
+          return id
+        })
+        cancelIdle = vi.fn((id: number) => idleCallbacks.delete(id))
+        vi.stubGlobal('requestIdleCallback', requestIdle)
+        vi.stubGlobal('cancelIdleCallback', cancelIdle)
+      })
+
+      afterEach(() => {
+        vi.unstubAllGlobals()
+      })
+
+      function runIdleCallbacks(): void {
+        const pending = [...idleCallbacks.values()]
+        idleCallbacks.clear()
+        for (const cb of pending) cb({ didTimeout: false, timeRemaining: () => 50 })
+      }
+
+      it('idle passes its value as the timeout and runs when the idle callback fires', () => {
+        const cb = vi.fn()
+        start().on('click', cb, { idle: 1000 })
+
+        button.click()
+        expect(requestIdle).toHaveBeenCalledWith(expect.any(Function), { timeout: 1000 })
+        expect(cb).not.toHaveBeenCalled()
+
+        runIdleCallbacks()
+        expect(cb).toHaveBeenCalledOnce()
+      })
+
+      it('unsubscribe cancels through cancelIdleCallback', () => {
+        const cb = vi.fn()
+        const unsub = start().on('click', cb, { idle: 1000 })
+
+        button.click()
+        const id = requestIdle.mock.results[0].value as number
+        unsub()
+        runIdleCallbacks()
+
+        expect(cancelIdle).toHaveBeenCalledWith(id)
+        expect(cb).not.toHaveBeenCalled()
+      })
     })
   })
 })

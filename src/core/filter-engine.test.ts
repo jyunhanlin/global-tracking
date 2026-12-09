@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { findTargetElement, isIgnored, isDisabled } from './filter-engine'
+import { findTargetElement } from './filter-engine'
 import { type CompleteAdapter, noAdapter } from './adapter'
 
 /** Reports a handler only on the given elements. */
@@ -10,63 +10,6 @@ function handlerAdapter(...withHandler: Element[]): CompleteAdapter {
     getProps: () => null,
   }
 }
-
-describe('isIgnored', () => {
-  it('returns true when element matches ignoreSelector', () => {
-    const el = document.createElement('button')
-    el.className = 'no-track'
-    document.body.appendChild(el)
-
-    expect(isIgnored(el, ['.no-track'])).toBe(true)
-    el.remove()
-  })
-
-  it('returns false when element does not match', () => {
-    const el = document.createElement('button')
-    document.body.appendChild(el)
-
-    expect(isIgnored(el, ['.no-track'])).toBe(false)
-    el.remove()
-  })
-
-  it('returns false for invalid CSS selector', () => {
-    const el = document.createElement('button')
-    document.body.appendChild(el)
-
-    expect(isIgnored(el, ['[invalid'])).toBe(false)
-    el.remove()
-  })
-
-  it('returns true when element is inside an ignored container', () => {
-    const container = document.createElement('div')
-    container.className = 'no-track'
-    const child = document.createElement('input')
-    container.appendChild(child)
-    document.body.appendChild(container)
-
-    expect(isIgnored(child, ['.no-track'])).toBe(true)
-    container.remove()
-  })
-})
-
-describe('isDisabled', () => {
-  it('returns true for disabled attribute', () => {
-    const el = document.createElement('button')
-    el.setAttribute('disabled', '')
-    expect(isDisabled(el)).toBe(true)
-  })
-
-  it('returns true for aria-disabled="true"', () => {
-    const el = document.createElement('div')
-    el.setAttribute('aria-disabled', 'true')
-    expect(isDisabled(el)).toBe(true)
-  })
-
-  it('returns false for enabled elements', () => {
-    const el = document.createElement('button')
-    expect(isDisabled(el)).toBe(false)
-  })
-})
 
 describe('findTargetElement', () => {
   function find(params: {
@@ -83,7 +26,45 @@ describe('findTargetElement', () => {
     })
   }
 
+  it('ignores an invalid selector in ignoreSelectors', () => {
+    const el = document.createElement('button')
+    document.body.appendChild(el)
+
+    expect(find({ target: el, ignoreSelectors: ['!!!'], eventType: 'click' })).toBe(el)
+    el.remove()
+  })
+
   describe('Pointer events', () => {
+    describe.each(['touchstart', 'touchend'])('%s', (eventType) => {
+      it('does not track a plain div', () => {
+        const el = document.createElement('div')
+        document.body.appendChild(el)
+
+        expect(find({ target: el, eventType })).toBeNull()
+        el.remove()
+      })
+
+      it('returns the button around the target', () => {
+        const button = document.createElement('button')
+        const span = document.createElement('span')
+        button.appendChild(span)
+        document.body.appendChild(button)
+
+        expect(find({ target: span, eventType })).toBe(button)
+        button.remove()
+      })
+    })
+
+    it('excludes aria-disabled="true" elements', () => {
+      const el = document.createElement('div')
+      el.setAttribute('role', 'button')
+      el.setAttribute('aria-disabled', 'true')
+      document.body.appendChild(el)
+
+      expect(find({ target: el, eventType: 'click' })).toBeNull()
+      el.remove()
+    })
+
     it('returns interactive element (button)', () => {
       const el = document.createElement('button')
       document.body.appendChild(el)
@@ -247,12 +228,31 @@ describe('findTargetElement', () => {
   })
 
   describe('Form events', () => {
-    it('returns the target element directly', () => {
-      const el = document.createElement('input')
+    describe.each(['input', 'change', 'focus', 'blur', 'submit'])('%s', (eventType) => {
+      it('returns the target element directly', () => {
+        const el = document.createElement('div')
+        document.body.appendChild(el)
+
+        expect(find({ target: el, eventType })).toBe(el)
+        el.remove()
+      })
+
+      it('excludes disabled elements', () => {
+        const el = document.createElement('input')
+        el.setAttribute('disabled', '')
+        document.body.appendChild(el)
+
+        expect(find({ target: el, eventType })).toBeNull()
+        el.remove()
+      })
+    })
+
+    it('excludes aria-disabled="true" elements', () => {
+      const el = document.createElement('div')
+      el.setAttribute('aria-disabled', 'true')
       document.body.appendChild(el)
 
-      const result = find({ target: el, eventType: 'input' })
-      expect(result).toBe(el)
+      expect(find({ target: el, eventType: 'change' })).toBeNull()
       el.remove()
     })
 
@@ -276,16 +276,6 @@ describe('findTargetElement', () => {
       const result = find({ target: input, ignoreSelectors: ['.no-track'], eventType: 'input' })
       expect(result).toBeNull()
       container.remove()
-    })
-
-    it('excludes disabled elements', () => {
-      const el = document.createElement('input')
-      el.setAttribute('disabled', '')
-      document.body.appendChild(el)
-
-      const result = find({ target: el, eventType: 'focus' })
-      expect(result).toBeNull()
-      el.remove()
     })
   })
 
@@ -321,13 +311,22 @@ describe('findTargetElement', () => {
       container.remove()
     })
 
-    it('does NOT exclude disabled elements', () => {
+    it.each([
+      'scroll',
+      'keydown',
+      'keyup',
+      'copy',
+      'paste',
+      'resize',
+      'popstate',
+      'hashchange',
+      'custom-event',
+    ])('returns a disabled target for %s', (eventType) => {
       const el = document.createElement('div')
       el.setAttribute('disabled', '')
       document.body.appendChild(el)
 
-      const result = find({ target: el, eventType: 'scroll' })
-      expect(result).toBe(el)
+      expect(find({ target: el, eventType })).toBe(el)
       el.remove()
     })
   })
